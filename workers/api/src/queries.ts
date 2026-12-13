@@ -562,6 +562,82 @@ export async function realtime(db: D1Database, siteId: string, now: number, wind
 }
 
 // ---------------------------------------------------------------------------
+// GET /api/sites/online  — real-time online visitors for every site card.
+// Same definition as the single-site /realtime endpoint: distinct visitor_id
+// seen in the last 30 minutes whose verdict is not bot/crawler.
+// D1 sites share ONE grouped query over the month partition(s) covering the
+// window; per-site-store sites are read from their own store, each guarded so
+// an empty or slow store yields online = null instead of failing the request.
+// ---------------------------------------------------------------------------
+export const ONLINE_WINDOW_MIN = 30;
+
+async function onlineInDb(db: D1Database, siteIds: string[] | null, startTs: number, endTs: number): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  const rows = await db
+    .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name GLOB 'events_[0-9][0-9][0-9][0-9][0-9][0-9]'")
+    .all<{ name: string }>();
+  const lo = monthSuffix(startTs);
+  const hi = monthSuffix(endTs - 1);
+  const tables = rows.results.map((r) => r.name).filter((n) => n.slice(7) >= lo && n.slice(7) <= hi).sort();
+  if (!tables.length) return out;
+  const chunks: (string[] | null)[] = siteIds === null ? [null] : [];
+  if (siteIds) for (let i = 0; i < siteIds.length; i += 90) chunks.push(siteIds.slice(i, i + 90));
+  for (const ids of chunks) {
+    if (ids && ids.length === 0) continue;
+    const where = ids ? `site_id IN (${ids.map(() => '?').join(',')}) AND ` : '';
+    const parts = tables.map((t) => `SELECT site_id, visitor_id FROM ${t} WHERE ${where}ts >= ? AND ts < ? AND verdict NOT IN ('bot','crawler')`);
+    const binds = tables.flatMap(() => [...(ids ?? []), startTs, endTs]);
+    const res = await db.prepare(
+      `SELECT site_id, COUNT(DISTINCT visitor_id) AS n FROM (${parts.join(' UNION ALL ')}) GROUP BY site_id`,
+    ).bind(...binds).all<{ site_id: string; n: number }>();
+    for (const r of res.results) out.set(r.site_id, r.n);
+  }
+  return out;
+}
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('timeout')), ms);
+    p.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
+  });
+}
+
+export async function sitesOnline(
+  d1: D1Database,
+  sites: { site_id: string; store?: string | null }[],
+  now: number,
+  /** db a store site is read from (shared/store.ts siteDb) */
+  dbFor?: (siteId: string) => Promise<D1Database>,
+  windowMin = ONLINE_WINDOW_MIN,
+): Promise<{ window_minutes: number; sites: { site_id: string; online: number | null }[] }> {
+  const startTs = now - windowMin * 60_000;
+  const endTs = now + 1;
+  const online = new Map<string, number | null>();
+  // reads come from the store only for 'do' / 'do>d1' (primaryOf)
+  const storeSites = dbFor ? sites.filter((s) => s.store === 'do' || s.store === 'do>d1') : [];
+  const storeIds = new Set(storeSites.map((s) => s.site_id));
+  const d1Sites = sites.filter((s) => !storeIds.has(s.site_id));
+  if (d1Sites.length) {
+    try {
+      const m = await onlineInDb(d1, d1Sites.map((s) => s.site_id), startTs, endTs);
+      for (const s of d1Sites) online.set(s.site_id, m.get(s.site_id) ?? 0);
+    } catch {
+      for (const s of d1Sites) online.set(s.site_id, null);
+    }
+  }
+  await Promise.all(storeSites.map(async (s) => {
+    try {
+      const db = await withTimeout(dbFor!(s.site_id), 5000);
+      const m = await withTimeout(onlineInDb(db, [s.site_id], startTs, endTs), 5000);
+      online.set(s.site_id, m.get(s.site_id) ?? 0);
+    } catch {
+      online.set(s.site_id, null);
+    }
+  }));
+  return { window_minutes: windowMin, sites: sites.map((s) => ({ site_id: s.site_id, online: online.get(s.site_id) ?? null })) };
+}
+
+// ---------------------------------------------------------------------------
 // GET /sites/:id/timeseries?metric=pv&interval=day  — rollup history + live today
 // ---------------------------------------------------------------------------
 

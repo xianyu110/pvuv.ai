@@ -19,7 +19,7 @@
  * reuse the api worker's query layer against the same D1.
  */
 
-import { parsePeriod, siteTimezone, overview, sitesSummary, realtime, timeseries, breakdown, quality, alerts, anomalies, funnel, funnelDropoff, traffic, visitorsList, visitorProfile, ranking, adguardImpact, edge, vitals, conversionTiming, ApiError, FILTERABLE, type Filter, type FunnelStep } from '../../api/src/queries';
+import { parsePeriod, siteTimezone, overview, sitesSummary, realtime, sitesOnline, timeseries, breakdown, quality, alerts, anomalies, funnel, funnelDropoff, traffic, visitorsList, visitorProfile, ranking, adguardImpact, edge, vitals, conversionTiming, ApiError, FILTERABLE, type Filter, type FunnelStep } from '../../api/src/queries';
 import { parseBotDirectory } from '../../../shared/botdir';
 import { createToken } from '../../../shared/tokens';
 import { verifySession, SESSION_COOKIE } from '../../api/src/auth';
@@ -614,6 +614,14 @@ async function api(request: Request, env: Env, url: URL): Promise<Response> {
       "SELECT site_id, timezone FROM sites WHERE owner_id = ? AND name != '__pvuv_selftest'",
     ).bind(user).all<{ site_id: string; timezone: string | null }>();
     return json(await sitesSummary(env.DB, rows.results, new URL(request.url).searchParams.get('period'), (id) => siteDb(env, id)));
+  }
+
+  // real-time online visitors per site card (same definition as /realtime)
+  if (path === '/api/sites/online' && request.method === 'GET') {
+    const rows = await env.DB.prepare(
+      "SELECT site_id, store FROM sites WHERE owner_id = ? AND name != '__pvuv_selftest'",
+    ).bind(user).all<{ site_id: string; store: string | null }>();
+    return json(await sitesOnline(env.DB, rows.results, Date.now(), (id) => siteDb(env, id)));
   }
 
   if (path === '/api/sites') {

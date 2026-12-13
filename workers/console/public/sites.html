@@ -15,6 +15,17 @@
   .head h2 { margin: 0; }
   .toolbar { display: flex; align-items: center; gap: 8px; }
   .scards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-top: 14px; }
+.scard { position: relative; }
+  /* real-time online badge: top-right of each site card (• N online) */
+  .scard .online { position: absolute; top: 15px; right: 14px; display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12px; line-height: 1; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; z-index: 1; }
+  .scard .online .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted-2, #6b7280); flex: none; }
+  .scard .online b { font-weight: 700; color: var(--text-2, var(--text)); }
+  .scard .online.on .dot { background: var(--good, #34d399); box-shadow: 0 0 0 3px color-mix(in srgb, var(--good, #34d399) 22%, transparent); }
+  .scard .online.on b { color: var(--text); }
+  .scard .online[hidden] { display: none; }
+  .scard > .name, .scard > a.name, .scard > .dom, .scard > a.dom { padding-right: 78px; }
+  @media (max-width: 560px) { .scard .online { top: 14px; right: 12px; font-size: 11.5px; } .scard > .name, .scard > a.name, .scard > .dom, .scard > a.dom { padding-right: 70px; } }
   .scard { display: block; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px; color: inherit; transition: border-color .12s, background .12s, transform .12s; }
   .scard:hover { border-color: var(--border-3); background: #191d26; text-decoration: none; transform: translateY(-1px); }
   .scard .name { font-weight: 700; font-size: 15px; color: var(--link); text-decoration: none; display: inline-block; }
@@ -507,6 +518,7 @@ async function loadSites() {
       : '';
     return `
     <div class="scard" data-id="${esc(s.site_id)}" data-type="${esc(typ)}">
+      <span class="online" data-online="${esc(s.site_id)}" title="${te('online now')}"><span class="dot"></span><b>${onlineById[s.site_id] == null ? '–' : fmt(onlineById[s.site_id])}</b><span>${te('online')}</span></span>
       ${nameHtml}
       ${domHtml}
       ${typeTag}
@@ -537,7 +549,42 @@ async function loadSites() {
   }
   renderFilterChips();
   applyCardVisibility();
+  paintOnline();
+  loadOnline();
 }
+// --- real-time online visitors per card ------------------------------------
+// One request for every card (/api/sites/online, same 30-minute clean-visitor
+// definition as the dashboard's "online now"). Refreshed every 60 s while the
+// tab is visible; values survive re-renders (period change, language switch).
+let onlineById = {};
+let onlineWindowMin = 30;
+function paintOnline() {
+  document.querySelectorAll('.scard .online[data-online]').forEach((el) => {
+    const v = onlineById[el.dataset.online];
+    const b = el.querySelector('b');
+    if (v == null) { b.textContent = '–'; el.classList.remove('on'); return; }
+    b.textContent = fmt(v);
+    el.classList.toggle('on', v > 0);
+  });
+}
+let onlineBusy = false;
+async function loadOnline() {
+  if (onlineBusy || document.hidden || !document.querySelector('.scard')) return;
+  onlineBusy = true;
+  try {
+    const r = await fetch('/api/sites/online');
+    if (!r.ok) return;
+    const d = await r.json();
+    onlineWindowMin = d.window_minutes || 30;
+    const next = {};
+    for (const o of d.sites || []) next[o.site_id] = o.online;
+    onlineById = next;
+    paintOnline();
+  } catch { /* keep the last values */ }
+  finally { onlineBusy = false; }
+}
+setInterval(loadOnline, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) loadOnline(); });
 // remember the sites-overview period across refreshes (default: last 24h)
 (() => {
   const sel = document.getElementById('period');
