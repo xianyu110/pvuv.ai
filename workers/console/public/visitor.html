@@ -3,7 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>Visitor journeys — pvuv.ai</title>
+<script>(function(){try{var t=localStorage.getItem('pvuv.theme');document.documentElement.setAttribute('data-theme',(t==='light'||t==='dark')?t:'dark');}catch(e){document.documentElement.setAttribute('data-theme','dark');}})();</script>
 <link rel="stylesheet" href="/console.css">
 <style>
   .card .v { font-size: 18px; }
@@ -55,6 +59,7 @@
   <a id="back" href="/sites.html" data-i18n="← dashboard">← dashboard</a><b id="title" data-i18n="Visitor journeys">Visitor journeys</b><span class="sub" id="siteLabel"></span>
   <div class="hdr-right">
     <select id="lang" aria-label="Language"></select>
+    <button type="button" id="themeBtn" class="btn icon theme-toggle" title="Switch to light mode" aria-label="Switch to light mode">☀</button>
     <select id="period" aria-label="Date range">
       <option value="today" data-i18n="Today">Today</option>
       <option value="7d" data-i18n="Last 7 days">Last 7 days</option>
@@ -390,6 +395,7 @@ if (mode === 'finder') {
 
 // language switcher
 window.PVI18N.mountSelect(document.getElementById('lang'));
+window.PVTHEME.mountToggle(document.getElementById('themeBtn'));
 window.PVI18N.applyStatic();
 document.addEventListener('pvuv:lang', () => { window.PVI18N.applyStatic(); regionNames = null; loadSiteMeta(); reload(); });
 

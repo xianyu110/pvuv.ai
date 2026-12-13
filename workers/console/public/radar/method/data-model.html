@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>数据模型 · 新词雷达</title>
+<meta name="description" content="新词雷达 — MaynorAI 独立静态扫站雷达"/>
+<script>(function(){try{var t=localStorage.getItem('theme')||'light';if(t!=='light'&&t!=='dark'&&t!=='system')t='light';var dark=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',dark);document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme='light';}})();</script>
+<link rel="stylesheet" href="../assets/radar.css"/>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml"/>
+<link rel="icon" href="../assets/favicon.ico" sizes="any"/>
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png"/>
+<link rel="icon" href="../assets/icon-192.png" type="image/png" sizes="192x192"/>
+</head>
+<body class="site-frame" data-root="../" data-page="method">
+<a class="sk" href="#main">跳到内容</a>
+<input id="nav-toggle" class="nt" type="checkbox" aria-label="打开菜单"/>
+<header class="tb">
+  <label for="nav-toggle" class="mb">菜单</label>
+  <a class="br" href="../index.html"><b>R</b>新词雷达</a>
+  <div class="th" role="group" aria-label="主题"><button type="button" data-mode="light" aria-pressed="true">浅色</button><button type="button" data-mode="dark" aria-pressed="false">深色</button><button type="button" data-mode="system" aria-pressed="false">系统</button></div><div class="th th-ico" role="group" aria-label="主题"><button type="button" data-mode="light" aria-label="浅色"></button><button type="button" data-mode="dark" aria-label="深色"></button><button type="button" data-mode="system" aria-label="系统"></button></div>
+</header>
+<div class="sh">
+<aside class="sb" id="sidebar">
+  <a class="br" href="../index.html"><b>R</b><span>新词雷达<span class="br-tag">静态站</span></span></a>
+  <div class="q"><label><input aria-label="搜索" placeholder="搜索" autocomplete="off" enterkeyhint="search"/><kbd>/</kbd></label><div class="qr" role="listbox" aria-label="搜索结果"></div></div>
+  <nav class="nv" aria-label="导航"><a class="home" href="../index.html">首页</a><details class="words"><summary>词<b>1,126</b></summary><a href="../words/index.html">索引</a></details><details class="sites"><summary>站<b>124</b></summary><a href="../sites/index.html">索引</a></details><details class="runs"><summary>运行<b>3</b></summary><a href="../runs/index.html">索引</a></details><details class="matrix"><summary>找词矩阵</summary><a href="../matrix/index.html">索引</a></details><details class="method" open><summary class="on">方法</summary><a href="index.html">索引</a><a href="scoring.html">打分与触发规则</a><a href="matrix.html">流水线与矩阵</a><a href="bounty-methodology.html">Bounty 方法论</a><a href="playbook.html">关键词 Playbook</a><a href="data-model.html" class="on" aria-current="page">数据模型</a></details></nav>
+  <div class="sb-foot"><div class="th" role="group" aria-label="主题"><button type="button" data-mode="light" aria-pressed="true">浅色</button><button type="button" data-mode="dark" aria-pressed="false">深色</button><button type="button" data-mode="system" aria-pressed="false">系统</button></div><div class="th th-ico" role="group" aria-label="主题"><button type="button" data-mode="light" aria-label="浅色"></button><button type="button" data-mode="dark" aria-label="深色"></button><button type="button" data-mode="system" aria-label="系统"></button></div></div>
+</aside>
+<label for="nav-toggle" class="bd" aria-label="关闭菜单"></label>
+<main id="main">
+<nav class="cr" aria-label="面包屑"><ol><li><a href="../index.html">首页</a></li><li><span aria-current="page">数据模型</span></li></ol></nav>
+<h1>数据模型</h1><section class="site-card">
+<header class="site-card-head"><h3>说明</h3></header>
+<div class="site-prose">
+<p>新词雷达以本地 SQLite 为真相源（<code>radar/schema.sql</code> → <code>data/radar.db</code>），再静态导出 HTML。下列为<strong>本站实际 schema</strong>；文末列出公开扫站实践里常见、但本 MVP 尚未建表的概念表，避免和 aihusk 库表一一对应造成误解。</p>
+
+<h2>当前标签与排序</h2>
+<p>当前标签取 <code>words.latest_tag</code>（由 <code>score.py</code> 写入），并同步追加 <code>word_status_history</code>。首页计数、词卡片、静态页与搜索复用同一标签。空值显示为「未分级」。</p>
+<p>词分组依次为：抢先、可跟、观察、已晚、未分级；组内 <code>priority</code> 降序、<code>last_seen</code> 降序。站点列表优先监控站 / 聚合站，再按关联词数与域名排序。</p>
+
+<h2>实时行数（生成站点时写入）</h2>
+<table class="doc-table"><thead><tr><th>表</th><th>行数</th></tr></thead><tbody><tr><td><code>meta</code></td><td>3</td></tr><tr><td><code>runs</code></td><td>3</td></tr><tr><td><code>words</code></td><td>1,126</td></tr><tr><td><code>signals</code></td><td>1,126</td></tr><tr><td><code>word_status_history</code></td><td>5,458</td></tr><tr><td><code>sites</code></td><td>124</td></tr><tr><td><code>word_sites</code></td><td>715</td></tr><tr><td><code>domain_availability</code></td><td>240</td></tr><tr><td><code>sitemap_slugs</code></td><td>614</td></tr></tbody></table>
+
+<h2>SQL Schema（本站）</h2>
+<pre class="schema"><code>-- 新词雷达 / keyword-radar lean SQLite schema (inspired by aihusk data-model; not a fork)
+CREATE TABLE IF NOT EXISTS meta (
+    key TEXT PRIMARY KEY NOT NULL,
+    value TEXT
+);
+INSERT INTO meta(key, value) VALUES ('schema_version', '1')
+ON CONFLICT(key) DO NOTHING;
+INSERT INTO meta(key, value) VALUES ('brand_zh', '新词雷达')
+ON CONFLICT(key) DO NOTHING;
+INSERT INTO meta(key, value) VALUES ('brand_en', 'keyword-radar')
+ON CONFLICT(key) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS runs (
+    run_at TEXT PRIMARY KEY NOT NULL,
+    kind TEXT,
+    sec REAL,
+    net_req INTEGER DEFAULT 0,
+    new_words INTEGER DEFAULT 0,
+    words_window INTEGER DEFAULT 0,
+    steps_json TEXT,
+    by_json TEXT
+);
+
+CREATE TABLE IF NOT EXISTS words (
+    word TEXT PRIMARY KEY NOT NULL,
+    slug TEXT UNIQUE,
+    cat TEXT,
+    kind TEXT,
+    first_seen TEXT,
+    last_seen TEXT,
+    first_src TEXT,
+    n_sources INTEGER DEFAULT 0,
+    sources_json TEXT,
+    detail_json TEXT,
+    is_model_word INTEGER DEFAULT 0,
+    latest_tag TEXT,
+    latest_run TEXT,
+    priority REAL DEFAULT 0,
+    zh TEXT,
+    has_page INTEGER DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS signals (
+    word TEXT NOT NULL,
+    source TEXT NOT NULL,
+    seen_at TEXT,
+    detail TEXT,
+    PRIMARY KEY (word, source)
+);
+
+CREATE TABLE IF NOT EXISTS word_status_history (
+    word TEXT NOT NULL,
+    run_at TEXT NOT NULL,
+    tag TEXT,
+    hours REAL,
+    n_sources INTEGER,
+    new_domains INTEGER,
+    n_available INTEGER,
+    scan_score REAL,
+    PRIMARY KEY (word, run_at)
+);
+
+CREATE TABLE IF NOT EXISTS sites (
+    domain TEXT PRIMARY KEY NOT NULL,
+    first_seen TEXT,
+    is_watch INTEGER DEFAULT 0,
+    is_aggregator INTEGER DEFAULT 0,
+    live INTEGER,
+    source TEXT,
+    has_page INTEGER DEFAULT 0,
+    note TEXT
+);
+
+CREATE TABLE IF NOT EXISTS word_sites (
+    word TEXT NOT NULL,
+    domain TEXT NOT NULL,
+    relation TEXT NOT NULL,
+    first_seen TEXT,
+    PRIMARY KEY (word, domain, relation)
+);
+
+CREATE TABLE IF NOT EXISTS domain_availability (
+    domain TEXT NOT NULL,
+    checked_at TEXT NOT NULL,
+    status TEXT,
+    PRIMARY KEY (domain, checked_at)
+);
+
+CREATE TABLE IF NOT EXISTS sitemap_slugs (
+    domain TEXT NOT NULL,
+    slug TEXT NOT NULL,
+    lastmod TEXT,
+    first_seen TEXT,
+    PRIMARY KEY (domain, slug)
+);
+
+CREATE INDEX IF NOT EXISTS words_last_seen ON words(last_seen);
+CREATE INDEX IF NOT EXISTS words_priority ON words(priority DESC, word);
+CREATE INDEX IF NOT EXISTS words_latest_tag ON words(latest_tag);
+CREATE INDEX IF NOT EXISTS signals_seen_at ON signals(seen_at);
+CREATE INDEX IF NOT EXISTS history_run_at ON word_status_history(run_at, word);
+CREATE INDEX IF NOT EXISTS sites_watch ON sites(is_watch);
+CREATE INDEX IF NOT EXISTS word_sites_domain ON word_sites(domain, word);
+CREATE INDEX IF NOT EXISTS sitemap_first_seen ON sitemap_slugs(first_seen);
+</code></pre>
+
+<h2>概念表（公开实践常见 / 本站未建或未启用）</h2>
+<p>下列名称出现在社区方法讨论中，便于对照矩阵「待做 / 需积分」格子；<strong>不是</strong>本库已有表：</p>
+<ul>
+<li><code>matrix_cells</code> / <code>matrix_hits</code> — 矩阵按日快照与命中明细（本站用页面热力即时聚合信号，未落这两张表）</li>
+<li><code>scan_scores</code> / <code>gpt_visibility</code> / <code>intitle_history</code> — 更细的 GPT / intitle 探针</li>
+<li><code>ct_certs</code> / <code>nrd_files</code> — CT 与新注册域文件</li>
+<li><code>semrush_kw</code> / <code>semrush_site</code> — 付费 SEO 辅助指标</li>
+<li><code>decisions</code> / <code>credits</code> / <code>xsignals</code> — 人工决策、积分记账、X 查询日志</li>
+</ul>
+<p>扩展时优先加表并改 <code>schema_version</code>，不做破坏性迁移。</p>
+</div>
+</section>
+<nav class="pg" aria-label="相邻页面"><a class="site-btn" href="playbook.html">上一页：关键词 Playbook</a><span></span></nav>
+<footer class="site-foot">
+  <div>新词雷达 / keyword-radar · MaynorAI 独立静态雷达 · MIT</div>
+  <div>Independent tool — not affiliated with aihusk / 哥飞 / Web.Cafe. Data from public sitemaps + authorized Web.Cafe API.</div>
+  <div>生成于 2026-11-02 21:29 CST (Asia/Shanghai)</div>
+</footer>
+</main>
+</div>
+<script src="../assets/theme.js" defer></script>
+</body>
+</html>

@@ -892,10 +892,24 @@ async function oauthCallbackHandler(request: Request, env: Env, url: URL, provid
  *  configured admins share one site list. Records who signed in (by email)
  *  in the users table for reference. */
 async function resolveUser(env: Env, email: string, name: string): Promise<string> {
+  // momoai.asia local patch (carried over from the live deployment): users.email
+  // is UNIQUE, so a row created for this email under another user_id would make
+  // the upsert below fail. Fold that user's sites/tokens into 'admin' first.
+  const e = email.toLowerCase();
+  const nm = name.slice(0, 100);
+  const now = Date.now();
+  const prior = await env.DB.prepare(
+    'SELECT user_id FROM users WHERE email = ? AND user_id != ?',
+  ).bind(e, ADMIN_USER_ID).first<{ user_id: string }>();
+  if (prior?.user_id) {
+    await env.DB.prepare('UPDATE sites SET owner_id = ? WHERE owner_id = ?').bind(ADMIN_USER_ID, prior.user_id).run();
+    await env.DB.prepare('UPDATE api_tokens SET owner_id = ? WHERE owner_id = ?').bind(ADMIN_USER_ID, prior.user_id).run();
+    await env.DB.prepare('DELETE FROM users WHERE user_id = ?').bind(prior.user_id).run();
+  }
   await env.DB.prepare(`
     INSERT INTO users (user_id, email, name, created_at) VALUES (?, ?, ?, ?)
     ON CONFLICT(user_id) DO UPDATE SET email = excluded.email, name = excluded.name
-  `).bind(ADMIN_USER_ID, email.toLowerCase(), name.slice(0, 100), Date.now()).run();
+  `).bind(ADMIN_USER_ID, e, nm, now).run();
   return ADMIN_USER_ID;
 }
 

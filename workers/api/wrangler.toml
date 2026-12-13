@@ -10,17 +10,16 @@
 name = "pvuv-api"
 main = "src/index.ts"
 compatibility_date = "2026-06-01"
-account_id = "PLACEHOLDER_ACCOUNT_ID"
+account_id = "1d6a0776f498b7c9655139c212cdd69b"
 
 # Custom Domain — wrangler provisions DNS + certificate (see ingest for notes).
-routes = [
-  { pattern = "api.pvuv.ai", custom_domain = true }
-]
+# momoai: no custom domain (live pvuv-api is reached via workers.dev)
+workers_dev = true
 
 [[d1_databases]]
 binding = "DB"
 database_name = "pvuv-db"
-database_id = "PLACEHOLDER_D1_DATABASE_ID"
+database_id = "310ddc8d-68eb-4d3c-9a36-1d147450c2e4"
 
 # Per-site stores (docs/SCALING.md) — the class lives in the consumer worker,
 # so deploy pvuv-consumer first.

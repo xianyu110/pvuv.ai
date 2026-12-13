@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>流水线与矩阵 · 新词雷达</title>
+<meta name="description" content="新词雷达 — MaynorAI 独立静态扫站雷达"/>
+<script>(function(){try{var t=localStorage.getItem('theme')||'light';if(t!=='light'&&t!=='dark'&&t!=='system')t='light';var dark=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',dark);document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme='light';}})();</script>
+<link rel="stylesheet" href="../assets/radar.css"/>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml"/>
+<link rel="icon" href="../assets/favicon.ico" sizes="any"/>
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png"/>
+<link rel="icon" href="../assets/icon-192.png" type="image/png" sizes="192x192"/>
+</head>
+<body class="site-frame" data-root="../" data-page="method">
+<a class="sk" href="#main">跳到内容</a>
+<input id="nav-toggle" class="nt" type="checkbox" aria-label="打开菜单"/>
+<header class="tb">
+  <label for="nav-toggle" class="mb">菜单</label>
+  <a class="br" href="../index.html"><b>R</b>新词雷达</a>
+  <div class="th" role="group" aria-label="主题"><button type="button" data-mode="light" aria-pressed="true">浅色</button><button type="button" data-mode="dark" aria-pressed="false">深色</button><button type="button" data-mode="system" aria-pressed="false">系统</button></div><div class="th th-ico" role="group" aria-label="主题"><button type="button" data-mode="light" aria-label="浅色"></button><button type="button" data-mode="dark" aria-label="深色"></button><button type="button" data-mode="system" aria-label="系统"></button></div>
+</header>
+<div class="sh">
+<aside class="sb" id="sidebar">
+  <a class="br" href="../index.html"><b>R</b><span>新词雷达<span class="br-tag">静态站</span></span></a>
+  <div class="q"><label><input aria-label="搜索" placeholder="搜索" autocomplete="off" enterkeyhint="search"/><kbd>/</kbd></label><div class="qr" role="listbox" aria-label="搜索结果"></div></div>
+  <nav class="nv" aria-label="导航"><a class="home" href="../index.html">首页</a><details class="words"><summary>词<b>1,126</b></summary><a href="../words/index.html">索引</a></details><details class="sites"><summary>站<b>124</b></summary><a href="../sites/index.html">索引</a></details><details class="runs"><summary>运行<b>3</b></summary><a href="../runs/index.html">索引</a></details><details class="matrix"><summary>找词矩阵</summary><a href="../matrix/index.html">索引</a></details><details class="method" open><summary class="on">方法</summary><a href="index.html">索引</a><a href="scoring.html">打分与触发规则</a><a href="matrix.html" class="on" aria-current="page">流水线与矩阵</a><a href="bounty-methodology.html">Bounty 方法论</a><a href="playbook.html">关键词 Playbook</a><a href="data-model.html">数据模型</a></details></nav>
+  <div class="sb-foot"><div class="th" role="group" aria-label="主题"><button type="button" data-mode="light" aria-pressed="true">浅色</button><button type="button" data-mode="dark" aria-pressed="false">深色</button><button type="button" data-mode="system" aria-pressed="false">系统</button></div><div class="th th-ico" role="group" aria-label="主题"><button type="button" data-mode="light" aria-label="浅色"></button><button type="button" data-mode="dark" aria-label="深色"></button><button type="button" data-mode="system" aria-label="系统"></button></div></div>
+</aside>
+<label for="nav-toggle" class="bd" aria-label="关闭菜单"></label>
+<main id="main">
+<nav class="cr" aria-label="面包屑"><ol><li><a href="../index.html">首页</a></li><li><span aria-current="page">流水线与矩阵</span></li></ol></nav>
+<h1>流水线与矩阵</h1><section class="site-card">
+<header class="site-card-head"><h3>说明</h3></header>
+<div class="site-prose">
+<p>找词流水线按「4 个动作 × 8 个视角」循环扩展：新得到的词和站进入下一轮。种子来自 Web.Cafe 新词批次、监控列表里的效果合集站，以及（规划中）收入榜 / 大站内页。</p>
+
+<h2>流水线 = 找词循环（4 动作 × 8 视角）</h2>
+<p>每一轮会跑矩阵里所有 <strong>已启用</strong> 格子；轮数可用 <code>--rounds</code>（默认 2）。用 seen 集合限制重复，并用 <code>--max-words</code> / <code>--max-sites</code> 防止结果爆炸。首页与「找词矩阵」页的热力来自本雷达已接入信号，不是付费接口镜像。</p>
+
+<div class="mx-table-wrap" style="margin:12px 0">
+<table class="mx-table">
+<thead>
+<tr><th>动作 \\ 视角</th><th>找邻居</th><th>换说法</th><th>看新增</th><th>看钱</th><th>看聚合</th><th>追根溯源</th><th>举一反三</th><th>补位</th></tr>
+</thead>
+<tbody>
+<tr>
+<th>词→站</th>
+<td>付费 / 待做</td>
+<td>待做</td>
+<td>CT/RDAP 枚举 · 本站：sitemap 新 slug</td>
+<td>hosted / launches</td>
+<td>效果站 sitemap 含该词</td>
+<td>待做</td>
+<td>待做</td>
+<td>竞品 GPT 准备度弱 = 空位 · 本站：候选域可用性</td>
+</tr>
+<tr>
+<th>站→词</th>
+<td>付费 / 待做</td>
+<td>待做</td>
+<td>新竞品 / 效果站 sitemap 新 slug（同模板聚成一簇）</td>
+<td>已接支付竞品的标题词</td>
+<td>≥2 个效果站同时新增（雷达）</td>
+<td>待做</td>
+<td>待做</td>
+<td>待做</td>
+</tr>
+<tr>
+<th>站→站</th>
+<td>付费 / 待做</td>
+<td>待做</td>
+<td>vercel.app / pages.dev 子域探测 · 本站：监控站 diff</td>
+<td>待做（收入榜）</td>
+<td>效果站外链 / 同品牌标题跨域聚类</td>
+<td>本站：监控聚合站</td>
+<td>待做</td>
+<td>待做</td>
+</tr>
+<tr>
+<th>词→词</th>
+<td>补全邻居 · 本站：多来源共现</td>
+<td>换说法（待做）</td>
+<td>Web.Cafe 新词</td>
+<td>付费（Ads/KD）</td>
+<td>待做（PAA）</td>
+<td>待做（Trends）</td>
+<td>类比补全（video→image/music/photo）</td>
+<td>待做（同义词）</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<p>格子状态在本站导出为：已启用（有命中热力）/ 待做 / 未测·需积分。新探针按「动作 + 视角」加函数即可扩展；未实现的格子保持「待做」，避免假装有付费能力。</p>
+</div>
+</section>
+<nav class="pg" aria-label="相邻页面"><a class="site-btn" href="scoring.html">上一页：打分与触发规则</a><a class="site-btn site-btn-primary" href="bounty-methodology.html">下一页：Bounty 方法论</a></nav>
+<footer class="site-foot">
+  <div>新词雷达 / keyword-radar · MaynorAI 独立静态雷达 · MIT</div>
+  <div>Independent tool — not affiliated with aihusk / 哥飞 / Web.Cafe. Data from public sitemaps + authorized Web.Cafe API.</div>
+  <div>生成于 2026-11-02 21:29 CST (Asia/Shanghai)</div>
+</footer>
+</main>
+</div>
+<script src="../assets/theme.js" defer></script>
+</body>
+</html>

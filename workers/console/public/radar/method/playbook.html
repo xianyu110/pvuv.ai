@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>关键词 Playbook · 新词雷达</title>
+<meta name="description" content="新词雷达 — MaynorAI 独立静态扫站雷达"/>
+<script>(function(){try{var t=localStorage.getItem('theme')||'light';if(t!=='light'&&t!=='dark'&&t!=='system')t='light';var dark=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',dark);document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme='light';}})();</script>
+<link rel="stylesheet" href="../assets/radar.css"/>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml"/>
+<link rel="icon" href="../assets/favicon.ico" sizes="any"/>
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png"/>
+<link rel="icon" href="../assets/icon-192.png" type="image/png" sizes="192x192"/>
+</head>
+<body class="site-frame" data-root="../" data-page="method">
+<a class="sk" href="#main">跳到内容</a>
+<input id="nav-toggle" class="nt" type="checkbox" aria-label="打开菜单"/>
+<header class="tb">
+  <label for="nav-toggle" class="mb">菜单</label>
+  <a class="br" href="../index.html"><b>R</b>新词雷达</a>
+  <div class="th" role="group" aria-label="主题"><button type="button" data-mode="light" aria-pressed="true">浅色</button><button type="button" data-mode="dark" aria-pressed="false">深色</button><button type="button" data-mode="system" aria-pressed="false">系统</button></div><div class="th th-ico" role="group" aria-label="主题"><button type="button" data-mode="light" aria-label="浅色"></button><button type="button" data-mode="dark" aria-label="深色"></button><button type="button" data-mode="system" aria-label="系统"></button></div>
+</header>
+<div class="sh">
+<aside class="sb" id="sidebar">
+  <a class="br" href="../index.html"><b>R</b><span>新词雷达<span class="br-tag">静态站</span></span></a>
+  <div class="q"><label><input aria-label="搜索" placeholder="搜索" autocomplete="off" enterkeyhint="search"/><kbd>/</kbd></label><div class="qr" role="listbox" aria-label="搜索结果"></div></div>
+  <nav class="nv" aria-label="导航"><a class="home" href="../index.html">首页</a><details class="words"><summary>词<b>1,126</b></summary><a href="../words/index.html">索引</a></details><details class="sites"><summary>站<b>124</b></summary><a href="../sites/index.html">索引</a></details><details class="runs"><summary>运行<b>3</b></summary><a href="../runs/index.html">索引</a></details><details class="matrix"><summary>找词矩阵</summary><a href="../matrix/index.html">索引</a></details><details class="method" open><summary class="on">方法</summary><a href="index.html">索引</a><a href="scoring.html">打分与触发规则</a><a href="matrix.html">流水线与矩阵</a><a href="bounty-methodology.html">Bounty 方法论</a><a href="playbook.html" class="on" aria-current="page">关键词 Playbook</a><a href="data-model.html">数据模型</a></details></nav>
+  <div class="sb-foot"><div class="th" role="group" aria-label="主题"><button type="button" data-mode="light" aria-pressed="true">浅色</button><button type="button" data-mode="dark" aria-pressed="false">深色</button><button type="button" data-mode="system" aria-pressed="false">系统</button></div><div class="th th-ico" role="group" aria-label="主题"><button type="button" data-mode="light" aria-label="浅色"></button><button type="button" data-mode="dark" aria-label="深色"></button><button type="button" data-mode="system" aria-label="系统"></button></div></div>
+</aside>
+<label for="nav-toggle" class="bd" aria-label="关闭菜单"></label>
+<main id="main">
+<nav class="cr" aria-label="面包屑"><ol><li><a href="../index.html">首页</a></li><li><span aria-current="page">关键词 Playbook</span></li></ol></nav>
+<h1>关键词 Playbook</h1><section class="site-card">
+<header class="site-card-head"><h3>说明</h3></header>
+<div class="site-prose">
+<h1>新词新站操作手册（国庆上站复盘提炼）</h1>
+<p>方法论蒸馏自公开社群帖「国庆上站你有什么收获和感悟」等答主自述（约 2026-09-28～10-08 开榜窗口），以及后续公开复盘讨论。细节数字以答主自述为准；<strong>新词雷达 / MaynorAI 不声称拥有原文版权</strong>，本文是可执行的中文 playbook 改写，供本站筛词与上线节奏对照。</p>
+<p><strong>用途：</strong>每次新词 API 出词、筛 A/B、分模板、上内页或独立站前，对照本文。看到词只是第一步；答不上需求五问，不开站。</p>
+
+<h2>一、一句话心法</h2>
+<p>新词拼的是发现需求的速度和对用户真正要解决什么问题的判断；老词拼的是积累。新人最缺积累，但「发现后快速做出来」可以和任何人竞争。</p>
+<p><strong>交付一句话：</strong>用户已经在短视频里看到了想要的效果，你的网站把这个效果变成可直接购买的交付（上传 → 付款 → 成片），而不是让用户去研究模型或工作流。</p>
+
+<h2>二、拿到词之后必须先答的五问</h2>
+<p>不许凭字面硬翻去想象。去 TikTok、Instagram、Reddit、X、谷歌前排找真实用法，每问一句、附 1～2 个来源；查不到写「未查到」。</p>
+<table class="doc-table">
+<thead><tr><th>#</th><th>问什么</th><th>要落到什么</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>需求</td><td>这个词背后是什么东西/梗/功能？用户真正想解决什么？</td></tr>
+<tr><td>2</td><td>为什么搜</td><td>谁在搜？从哪个渠道火的（短视频、模型发版、新闻）？</td></tr>
+<tr><td>3</td><td>付费点</td><td>愿意为什么付钱？还是只能广告/联盟？单次生成、订阅、积分？</td></tr>
+<tr><td>4</td><td>需求强度</td><td>热度一阵还是持续？相对 GPTs 倍数、趋势升还是掉？SERP 是否已被占满？</td></tr>
+<tr><td>5</td><td>速度优势</td><td>我们能不能比现在前排更快、更准地满足？已有站是空壳还是能交付？</td></tr>
+</tbody>
+</table>
+<p><strong>判决：</strong>五问都站得住、变现路径清晰 → 可标强 A（独立域或老站内页）；任一关键问空白或明显是别人品牌/版权灰区/新闻 → 跳过或仅观望。</p>
+
+<h2>三、国庆赢家在做什么（品类规律）</h2>
+<p>公开复盘里反复出现、且多案出单的，几乎都是同一类：</p>
+<ul>
+<li><strong>短视频特效 / 双人合拍</strong>（hotel lobby、rap duet、raindance 等）：上传 1～2 张照片 → 生成同款短视频；流量先来自社媒爆款，再进入搜索和 ChatGPT；生成成本高 → 用户天然接受付费。</li>
+<li><strong>新模型 / 新功能名</strong>：先确认官方是什么、用户搜是想「试用同款」还是「教程/对比」。域名常被抢；空壳也有人占坑；交付质量决定退款与口碑。</li>
+<li><strong>老站挂新词内页</strong>：多案证明老视频站加一条热点内页就能出单或救活整站。独立域不是唯一选项。</li>
+</ul>
+<p>少出单或踩坑的：老模型白嫖词、堆多模型却调不通、换脸/真人替换触发支付拒审、没有埋点、改版过早砍掉已有流量、只注册域名不上线。</p>
+
+<h2>四、流量与变现（复盘里的硬信号）</h2>
+<h3>流量</h3>
+<ul>
+<li>ChatGPT / GEO 常在新站冷启动期占比高，且付费转化往往好于 Google；「直接访问」里常混有 App 无 referrer。</li>
+<li>零广告、少外链也能出单；外链和导航提交是加分项，不是门槛。</li>
+<li>趋势站流量峰值往往在上线后 1～3 天，一周后可能腰斩 → <strong>24 小时内上线</strong>是经验法则；赢家按小时看漏斗。</li>
+<li>付款用户大量在手机；注册→首付可以是分钟级 → 移动端结账路径优先。</li>
+<li>埋点：首日上自有事件漏斗（上传→登录→付费墙→结账→付款）；勿只靠自动注入分析。</li>
+</ul>
+<h3>转化与定价</h3>
+<ul>
+<li>付费模式往往比流量更重要：大包积分卖不动时，改成「短预览 → 低价解锁这一条」常能拉高日单。</li>
+<li>$4～$6 体验包 / 单条解锁反复被验证；补差价升级值得做。</li>
+<li>免费额度：游客+注册狂送容易刷穿 API；完全不给免费又伤转化。推荐默认：注册后送 ≤1 条廉价模型、游客不送或极短预览上锁。</li>
+<li>付费墙放在「刚看到效果、还想再来一次」处最有效。</li>
+</ul>
+<h3>地区与合规</h3>
+<ul>
+<li>付款以美/欧/加等为主，也有巴西/葡语等贡献；不要预设「某国不付费」。</li>
+<li>换脸、真人替换、克隆歌手 BGM：支付通道易拒审。上线前准备授权说明、NSFW 检测、失败退积分、退款与举报入口；敏感类尽量双支付通道。</li>
+</ul>
+
+<h2>五、执行节奏（从词到钱）</h2>
+<pre>API 出词 → 五问调研（社媒+SERP）→ 判 A/B + 独立域/内页
+ → 有底座则当日 fork 上线 → 接支付与最小漏斗埋点
+ → 提交索引 / 写答案型指南页（给 ChatGPT 引用）
+ → 看数据改定价与交付 → 同底座复制下一词</pre>
+<ul>
+<li>相信信号，先跑起来：社媒热 + SERP 仍有空位，可压过只看 KD。</li>
+<li>模板化底座是前提：登录、积分、支付、生成队列就绪；新站只换文案、模型、素材。</li>
+<li>支付 Live 就绪后再离开键盘；交付链路必须通：付款 → 生成 → 下载/邮件。</li>
+<li>第一版宜轻但要带 GEO：首页 + 生成器 + 答案优先指南 + llms.txt + IndexNow/Bing/GSC。</li>
+<li>广撒网：多案若干站仅 1～2 站出单；单站失败不证明方法失效。</li>
+</ul>
+
+<h2>六、筛词时的快速否决清单</h2>
+<p>直接跳过或仅记备选，不占串行主队列：</p>
+<ul>
+<li>他人产品/品牌名、别人的项目名（除非做对比信息内页且不碰商标域）</li>
+<li>大 IP 游戏、影视剧集、纯新闻</li>
+<li>模拟器/盗版/换脸灰区且支付必然拒</li>
+<li>热度已明显回落、SERP 已被大量新站+官方占满且我们无速度优势</li>
+<li>量接近 0、站判 skip，又无社媒实锤玩法</li>
+</ul>
+<p>优先升级为候选的：</p>
+<ul>
+<li>社媒正在爆的可复制玩法 + 搜索意图 =「帮我生成同款」</li>
+<li>新模型/功能名 + 用户要试用/对比 + 可工具化</li>
+<li>能挂到已有 A 类工具站/视频站的路径，成本接近零</li>
+</ul>
+
+<h2>七、对本站每次监控的落地检查表</h2>
+<ul>
+<li>批次用 API + 本地缓存，不重复拉固定批次</li>
+<li>初筛后对少量候选做五问 + 真实来源（禁止硬翻想象）</li>
+<li>写清：独立域 / 挂哪站哪路径；A 或 B</li>
+<li>强 A 才进入上线队列；否则安静记状态</li>
+<li>短视频特效类提醒：支付合规、单条解锁定价、ChatGPT 指南页、漏斗埋点、邮件/Google 登录、API 余额告警</li>
+<li>上线日四联自测：验证码邮件、支付到账、生成质量、来源统计</li>
+</ul>
+
+<h2>八、可记住的共识原话</h2>
+<ul>
+<li>「不是你没发现这个词，而是你看到了，不知道能做，不知道能出单。」</li>
+<li>「老词拼积累，新词拼速度。」</li>
+<li>「重要的是：做什么？谁需要？流量从哪里来？为什么用户愿意付钱？」</li>
+<li>「出单比流量更重要；付费模式比流量更重要。」</li>
+<li>「用户已经看到了一个想要的效果，你的网站把这个效果变成了可以直接购买的交付。」</li>
+<li>「出单是正反馈，也是交付责任真正开始的那一刻。」</li>
+</ul>
+
+<h2>九、上线日检查清单</h2>
+<p>离开键盘前勾完：</p>
+<ul>
+<li>支付 Live 价格与 Logo/站名正确，真实付一笔小单能到账</li>
+<li>邮件：付费通道为主 + 备用；测邮箱注册能收到验证码</li>
+<li>生成：付费路径与免费路径各跑通；失败自动退积分；上游余额有余量</li>
+<li>埋点：上传 / 登录 / 付费墙 / 结账 / 付款成功</li>
+<li>GEO：至少 3～5 篇答案指南 + llms.txt；提交 GSC + Bing + IndexNow</li>
+<li>免费额度：默认注册送 ≤1 条廉价模型；游客不送或极短预览上锁</li>
+<li>合规文案：照片授权、NSFW、退款、失败重试说明与宣传一致</li>
+</ul>
+
+<h2>十、数据源（对本站）</h2>
+<ul>
+<li>免费批次（不扣 SEO 积分，需已授权）：新词 <code>/keywords/batches</code>、新站 <code>/launches/batches</code>、可选 <code>/hosted/batches</code></li>
+<li>效果合集站 sitemap（见 <code>watch_list.json</code>）→ 新 slug 当候选词</li>
+<li>本站只读、不注册域名；计数与标签以本地 SQLite 为准</li>
+</ul>
+
+<h2>出单词起源规律（公开复盘归纳）</h2>
+<ul>
+<li>多数出单词起爆于 TikTok / IG Reels；订单大头常来自「老表演/老歌 + 上传照片换人」类及 AI 短片梗。</li>
+<li>平台功能词有单但少；纯模型名接近 0 单。</li>
+<li>强信号：剪辑模板已出现、社媒大量「what app / how to make」、情侣/宠物版本、非英语区先火。时间窗约 7–10 天。</li>
+</ul>
+</div>
+</section>
+<nav class="pg" aria-label="相邻页面"><a class="site-btn" href="bounty-methodology.html">上一页：Bounty 方法论</a><a class="site-btn site-btn-primary" href="data-model.html">下一页：数据模型</a></nav>
+<footer class="site-foot">
+  <div>新词雷达 / keyword-radar · MaynorAI 独立静态雷达 · MIT</div>
+  <div>Independent tool — not affiliated with aihusk / 哥飞 / Web.Cafe. Data from public sitemaps + authorized Web.Cafe API.</div>
+  <div>生成于 2026-11-02 21:29 CST (Asia/Shanghai)</div>
+</footer>
+</main>
+</div>
+<script src="../assets/theme.js" defer></script>
+</body>
+</html>

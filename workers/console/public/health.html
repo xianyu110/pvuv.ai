@@ -3,7 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>Self-check — pvuv.ai</title>
+<script>(function(){try{var t=localStorage.getItem('pvuv.theme');document.documentElement.setAttribute('data-theme',(t==='light'||t==='dark')?t:'dark');}catch(e){document.documentElement.setAttribute('data-theme','dark');}})();</script>
 <link rel="stylesheet" href="/console.css">
 <style>
   body { font-size: 15px; line-height: 1.6; }
@@ -12,7 +16,7 @@
   .step h2 { font-size: 15px; margin: 0 0 4px; color: var(--text); }
   .step .hint { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
   #env, #ingest, #e2e, #verdict { display: flex; flex-direction: column; }
-  .row { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; border-top: 1px solid #1d222c; }
+  .row { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; border-top: 1px solid var(--td-border); }
   .row:first-of-type { border-top: 0; }
   .ico { flex: none; width: 20px; text-align: center; font-weight: 700; }
   .ok { color: var(--good); } .warn { color: var(--warn); } .fail { color: var(--bad); } .pending { color: #64748b; }
@@ -41,7 +45,7 @@
 
   <div class="step">
     <h2>2 · Ingest endpoint</h2>
-    <p class="hint">Where your <code>f.js</code> sends events. Default is <code>in.&lt;your-domain&gt;</code> — change it if your ingest host differs.</p>
+    <p class="hint">Where your <code>f.js</code> sends events. Prefills from <code>INGEST_HOST</code> (this deploy: <code>in.momoai.asia</code>) — change it if yours differs.</p>
     <label class="small">Ingest base URL</label>
     <input id="ingestUrl" placeholder="https://in.example.com">
     <div id="ingest" style="margin-top:10px"></div>
@@ -80,11 +84,29 @@ function rowHtml(status, label, detail, fix) {
 function setRows(el, rows) { $(el).innerHTML = rows.join('') || '<div class="row"><span class="detail">—</span></div>'; }
 
 async function guard(r) { if (r.status === 401) { location.href = '/login.html'; throw new Error('auth'); } return r; }
-// production: in.<apex>; local wrangler dev has no subdomains — point at the
-// ingest worker's default dev port instead of a nonsensical "in.127.0.0.1"
-const defaultIngest = () => /^(localhost|127\.0\.0\.1|\[::1\]|\d+\.\d+\.\d+\.\d+)$/.test(location.hostname)
-  ? `http://${location.hostname}:8787`
-  : `https://in.${location.hostname.replace(/^(www|console)\./, '')}`;
+// Prefer wrangler INGEST_HOST via /api/me. Heuristic fallback: strip console/
+// analytics/www labels so analytics.example.com → in.example.com (not
+// in.analytics.example.com). Local wrangler has no subdomains — use :8787.
+function guessIngestFromHost() {
+  if (/^(localhost|127\.0\.0\.1|\[::1\]|\d+\.\d+\.\d+\.\d+)$/.test(location.hostname)) {
+    return `http://${location.hostname}:8787`;
+  }
+  const apex = location.hostname.replace(/^(www|console|analytics)\./, '');
+  return `https://in.${apex}`;
+}
+async function resolveIngestDefault() {
+  try {
+    const r = await fetch('/api/me');
+    if (r.status === 401) { location.href = '/login.html'; throw new Error('auth'); }
+    const me = await r.json();
+    if (me.ingest_host) {
+      return `https://${String(me.ingest_host).replace(/^https?:\/\//, '').replace(/\/+$/, '')}`;
+    }
+  } catch (e) {
+    if (e && e.message === 'auth') throw e;
+  }
+  return guessIngestFromHost();
+}
 
 async function run() {
   worst = 'ok';
@@ -100,7 +122,7 @@ async function run() {
   setRows('env', checks.map((c) => { worst = worse(worst, c.status); return rowHtml(c.status, c.label, c.detail, c.fix); }));
 
   // step 2 — ingest reachability + ensure self-test site
-  const ingest = ($('ingestUrl').value || defaultIngest()).replace(/\/+$/, '');
+  const ingest = ($('ingestUrl').value || guessIngestFromHost()).replace(/\/+$/, '');
   $('ingestUrl').value = ingest;
   let selftest;
   try {
@@ -178,10 +200,10 @@ async function run() {
   $('run').disabled = false;
 }
 
-$('ingestUrl').value = defaultIngest();
 $('run').addEventListener('click', run);
-// make sure we're logged in before showing anything actionable
-fetch('/api/me').then((r) => { if (r.status === 401) location.href = '/login.html'; });
+resolveIngestDefault().then((u) => { $('ingestUrl').value = u; }).catch(() => {
+  $('ingestUrl').value = guessIngestFromHost();
+});
 </script>
 </body>
 </html>

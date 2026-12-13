@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Bounty 方法论 · 新词雷达</title>
+<meta name="description" content="新词雷达 — MaynorAI 独立静态扫站雷达"/>
+<script>(function(){try{var t=localStorage.getItem('theme')||'light';if(t!=='light'&&t!=='dark'&&t!=='system')t='light';var dark=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',dark);document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme='light';}})();</script>
+<link rel="stylesheet" href="../assets/radar.css"/>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml"/>
+<link rel="icon" href="../assets/favicon.ico" sizes="any"/>
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png"/>
+<link rel="icon" href="../assets/icon-192.png" type="image/png" sizes="192x192"/>
+</head>
+<body class="site-frame" data-root="../" data-page="method">
+<a class="sk" href="#main">跳到内容</a>
+<input id="nav-toggle" class="nt" type="checkbox" aria-label="打开菜单"/>
+<header class="tb">
+  <label for="nav-toggle" class="mb">菜单</label>
+  <a class="br" href="../index.html"><b>R</b>新词雷达</a>
+  <div class="th" role="group" aria-label="主题"><button type="button" data-mode="light" aria-pressed="true">浅色</button><button type="button" data-mode="dark" aria-pressed="false">深色</button><button type="button" data-mode="system" aria-pressed="false">系统</button></div><div class="th th-ico" role="group" aria-label="主题"><button type="button" data-mode="light" aria-label="浅色"></button><button type="button" data-mode="dark" aria-label="深色"></button><button type="button" data-mode="system" aria-label="系统"></button></div>
+</header>
+<div class="sh">
+<aside class="sb" id="sidebar">
+  <a class="br" href="../index.html"><b>R</b><span>新词雷达<span class="br-tag">静态站</span></span></a>
+  <div class="q"><label><input aria-label="搜索" placeholder="搜索" autocomplete="off" enterkeyhint="search"/><kbd>/</kbd></label><div class="qr" role="listbox" aria-label="搜索结果"></div></div>
+  <nav class="nv" aria-label="导航"><a class="home" href="../index.html">首页</a><details class="words"><summary>词<b>1,126</b></summary><a href="../words/index.html">索引</a></details><details class="sites"><summary>站<b>124</b></summary><a href="../sites/index.html">索引</a></details><details class="runs"><summary>运行<b>3</b></summary><a href="../runs/index.html">索引</a></details><details class="matrix"><summary>找词矩阵</summary><a href="../matrix/index.html">索引</a></details><details class="method" open><summary class="on">方法</summary><a href="index.html">索引</a><a href="scoring.html">打分与触发规则</a><a href="matrix.html">流水线与矩阵</a><a href="bounty-methodology.html" class="on" aria-current="page">Bounty 方法论</a><a href="playbook.html">关键词 Playbook</a><a href="data-model.html">数据模型</a></details></nav>
+  <div class="sb-foot"><div class="th" role="group" aria-label="主题"><button type="button" data-mode="light" aria-pressed="true">浅色</button><button type="button" data-mode="dark" aria-pressed="false">深色</button><button type="button" data-mode="system" aria-pressed="false">系统</button></div><div class="th th-ico" role="group" aria-label="主题"><button type="button" data-mode="light" aria-label="浅色"></button><button type="button" data-mode="dark" aria-label="深色"></button><button type="button" data-mode="system" aria-label="系统"></button></div></div>
+</aside>
+<label for="nav-toggle" class="bd" aria-label="关闭菜单"></label>
+<main id="main">
+<nav class="cr" aria-label="面包屑"><ol><li><a href="../index.html">首页</a></li><li><span aria-current="page">Bounty 方法论</span></li></ol></nav>
+<h1>Bounty 方法论</h1><section class="site-card">
+<header class="site-card-head"><h3>说明</h3></header>
+<div class="site-prose">
+<h1>国庆上站悬赏帖：选词方法论拆解 + 筛词规则 v3</h1>
+<p>本文是对公开「国庆上站」悬赏答主帖与后续社区复盘的<strong>蒸馏改写</strong>（非 aihusk 原文转载）。用途：对照新词雷达的标签与执行节奏，回答「这类效果词到底怎么选」。只讲选词；产品 / 支付 / 投流仅在影响「选不选」时提及。</p>
+<ul>
+<li>时间窗口约 2026-09-28～10 月中下旬开榜与复盘。</li>
+<li>交叉证据：公开答主自述、效果站 sitemap 公开页面、Web.Cafe 免费批次形态（需授权 token；本站已接）。</li>
+<li>品牌：新词雷达 / MaynorAI。独立工具，与 aihusk / 哥飞官方无隶属。</li>
+</ul>
+
+<h2>0. 一句话结论</h2>
+<p>赢家入场时，许多词在批次里热度只有 GPTs×0.003–0.2，判定 maybe 甚至 skip，targeted_count 已经不低，SERP 上也已有大站内页和新站。若只按「热度门槛 + 已过峰就跳过」硬砍，几乎会全部毙掉。</p>
+<p>赢家实际只按一条规则走：<strong>「社交平台上有人看到某个效果想要同款」+「我能在几小时内做成上传照片就出视频、按条付费的页面」→ 立刻上线</strong>；热度、竞争、是否过峰都不单独否决。</p>
+
+<h2>1. 赢家在做什么（按词族归纳）</h2>
+<p>公开复盘里订单集中的词族（数量为答主自述量级，供方向判断，非审计报表）：</p>
+<ul>
+<li><strong>hotel lobby 系</strong>：最多站、最多单；上传照片 → 固定场景表演视频。</li>
+<li><strong>raindance / rap duo·duet / migos</strong>：同款 MV / 说唱合拍；有人热度极低仍出单。</li>
+<li><strong>ai zombie 系</strong>：短片梗；有人后悔因趋势下行放弃更早的 hotel lobby。</li>
+<li><strong>gas station dance / fredo bang 等</strong>：有的根本不在批次里，靠社媒或「监听大站 sitemap 新页」发现。</li>
+<li><strong>genjutsu 等功能名</strong>：有单但少；纯模型名接近 0 单。</li>
+</ul>
+<p>共同交付形态：用户要的不是「又一个 AI 视频工具」，而是「我和朋友的那一条视频」——做一次付一次钱。</p>
+
+<h2>2. 和批次交叉时的硬事实</h2>
+<ul>
+<li>出单词汇总：赢家入场热度中位数可以很低；把 P1 设成「必须 ≥×0.3」会挡掉大量真赢家。</li>
+<li>verdict=worth 并不保证你做成；做成了却卡在密钥 / 串行排队，等于没做。</li>
+<li>targeted_count 8–19 是常态，「已经有人做」不能当否决。</li>
+<li>批次对「效果词」覆盖有结构性盲区：不少爆款 slug 先出现在效果合集站 sitemap，而不是 keywords 批次。</li>
+<li>漏掉的不只是选错词，还有「看到了也没执行」。</li>
+</ul>
+
+<h2>3. 效果站实地规律</h2>
+<ul>
+<li>赢家站往往会从单词站扩成效果合集站，持续加新效果页——选词方法是日常在用的。</li>
+<li>同一效果同时出现在 ≥2 个监控站 sitemap，是强跟随信号（本站矩阵「看聚合」格）。</li>
+<li>定价常见单次约 $4.99–$9.99；支付多为 Stripe，也有其他通道。</li>
+</ul>
+
+<h2>4. 方法论：赢家实际怎么选词</h2>
+<h3>① 信号来源：先看社媒和同行，再看搜索数据</h3>
+<ul>
+<li>多数：新词推送 / 圈内提示 → 去 TikTok / 抖音 / X 看有没有人问「怎么做同款」。</li>
+<li>少数自己挖：词根 + Trends 尖峰 + 监听大站 sitemap 新页面，也能出大单。</li>
+<li>优先关注社媒趋势，有机会抢在搜索曲线前面。</li>
+</ul>
+<h3>② 热度：不设硬下限；「高位 / 已过峰」不是单独否决</h3>
+<ul>
+<li>搜索量小、工具提示已在高点，仍可做——前提是需求具体、能交付。</li>
+<li>反例：因 Trends 下行或 AI 顾问「不建议追」而放弃，事后后悔。</li>
+</ul>
+<h3>③ 竞争：多站 / 大站内页 / 域名被抢，常被当成需求验证</h3>
+<ul>
+<li>真正的空位标准更接近：SERP 上还没有一个能直接生成的专门工具站（空壳 com 不算交付）。</li>
+</ul>
+<h3>④ 哪类词能赢 / 哪类输</h3>
+<ul>
+<li>赢：歌 / 梗 / 表演名 + ai/trend/video；上传照片生成固定场景；按条付费；有免费剪辑模板也不等于需求被满足。</li>
+<li>输：纯模型名、品牌空壳域、域名完全不贴词。</li>
+</ul>
+<h3>⑤ 速度决定订单数</h3>
+<ul>
+<li>出单多的一批：看到 → 注册 → 上线多在数小时内；首单常在 12–36 小时。</li>
+<li>拖过 3 天以上的，订单往往明显变少。</li>
+<li>经验法则：趋势出现后 24 小时内上线；犹豫会丢 EMD。</li>
+</ul>
+<h3>⑥ 隐含决策规则（可执行版）</h3>
+<p>MaynorAI 三问（公开复盘中亦有同类表述）：社交侧是不是突然在播？SERP 有没有可交付空位？自己有没有现成能收钱的壳？两条以上为「是」就做。</p>
+<p>翻译：看到可付费生成的视觉效果，并且手上有壳 → 当天上线。数据指标用来<strong>排序</strong>，不单独用来<strong>否决</strong>。</p>
+
+<h2>5. 哪些旧规则会误杀赢家</h2>
+<table class="doc-table">
+<thead><tr><th>旧习惯</th><th>容易误杀什么</th></tr></thead>
+<tbody>
+<tr><td>热度门槛过高（如 P1 必须 ≥×0.3）</td><td>低热仍出单的效果词</td></tr>
+<tr><td>「高位 / 已过峰 → 不追」</td><td>仍在喝汤的词族</td></tr>
+<tr><td>「TikTok fad → 跳过」</td><td>整个效果词赛道</td></tr>
+<tr><td>tc 高 / 大站内页 / EMD 被抢 → 否决</td><td>需求已被验证的词</td></tr>
+<tr><td>只看 X 帖数、不看 TikTok 评论</td><td>社媒主战场不在 X 的词</td></tr>
+<tr><td>五问空白就永久跳过（不做社媒核验）</td><td>数据里看不出付费点的效果词</td></tr>
+<tr><td>有 CapCut 模板 = 需求已满足</td><td>照样有人付费买一键交付</td></tr>
+<tr><td>等密钥 / 串行一次只做一个</td><td>所有要求 24h 上线的词</td></tr>
+<tr><td>数据源只有 keywords 批次</td><td>只出现在 sitemap / 社媒的词</td></tr>
+</tbody>
+</table>
+<p>直白说：为「长期 SEO 工具词」设计的规则，拿来筛「热点效果词」会系统性误杀。模型名降级仍然正确。</p>
+
+<h2>6. 筛词规则 v3（效果词快速通道）</h2>
+<p>适用范围：AI 视觉效果 / 梗 / 歌 / 表演类「做同款」词。工具词、游戏词继续走更谨慎的通道；两条通道互不阻塞。</p>
+
+<h3>6.1 触发信号（命中任意 1 条进入评估；≥2 条优先）</h3>
+<ul>
+<li><strong>S1 Web.Cafe</strong>：形态为 &lt;歌/梗/表演/场景名&gt; + ai | ai trend | ai video | trend；verdict 不限（skip 也算），heat &gt; 0 即可，tc 不限。</li>
+<li><strong>S2 效果站雷达</strong>：同一效果 slug 在 72h 内出现在 ≥2 个监控效果站（本站 <code>watch_list.json</code> + 可持续扩展）。每天 sitemap diff。</li>
+<li><strong>S3 社媒</strong>：TikTok / 抖音 / IG / X 有高播原帖，评论区出现 how to make / 怎么做，或剪辑模板 / how-to 已出现。</li>
+<li><strong>S4 圈内信号</strong>：有人公开说「这个词出单了 / 付费率高」。</li>
+</ul>
+
+<h3>6.2 硬性门槛（全部满足，尽快判完）</h3>
+<ul>
+<li><strong>G1 交付形态</strong>：上传 1–3 张照片（人/宠物/车），不用写 prompt，能拿到一条短固定场景视频（或图片效果），可按条收费。</li>
+<li><strong>G2 时效</strong>：第一个 AI 版本出现 ≤10 天；且趋势并非「已明显回落」满 3 天以上，或效果站本周仍在新增该页。（「高位」「回落中」仍可做。）</li>
+<li><strong>G3 可交付</strong>：现成模板改配置即可上线；密钥 / 支付 / 邮件预先备好；目标数小时内能收钱。</li>
+<li><strong>G4 合规</strong>：不做真人名人换脸、不做 NSFW；域名可含歌名/梗名，但页面避免滥用 logo / 原曲侵权风险点。</li>
+</ul>
+
+<h3>6.3 明确不作为否决条件</h3>
+<p>heat_ratio 大小、verdict、targeted_count、EMD 被注册数量、SERP 大站内页、X 帖子少、有免费剪辑模板、「已到峰」、AI 顾问说不建议追、艺人名/歌名出现在词里。</p>
+
+<h3>6.4 排序打分（多候选同时出现时）</h3>
+<table class="doc-table">
+<thead><tr><th>项</th><th>分</th></tr></thead>
+<tbody>
+<tr><td>命中的信号数（S1–S4），每条</td><td>+1</td></tr>
+<tr><td>第一个 AI 版本距今 ≤3 / 4–7 / 8–10 天</td><td>+2 / +1 / 0</td></tr>
+<tr><td>本周效果站仍在新增该效果页</td><td>+1</td></tr>
+<tr><td>双人 / 情侣 / 宠物 / 车等「想一起出镜」</td><td>+1</td></tr>
+<tr><td>非英语起源（专门站更少）</td><td>+1</td></tr>
+<tr><td>SERP 尚无直接生成的专门站</td><td>+2</td></tr>
+<tr><td>是模型名</td><td>−3（新开放 API 的 playground 例外）</td></tr>
+<tr><td>已明显回落 &gt;3 天且效果站本周无新增</td><td>−2</td></tr>
+</tbody>
+</table>
+<p>总分 ≥3 → 独立站（EMD 能注就注，否则变体域）+ 当天在合集站加内页；1–2 → 只加内页；≤0 → 只记录。</p>
+
+<h3>6.5 执行规则</h3>
+<ul>
+<li>看到 → 上线尽量 ≤6 小时，24 小时内必须能收钱；超过 48 小时未上线，降为只做内页。</li>
+<li>并行，不排队：效果通道每天少量名额，不堵工具词，不等「已建未上线」。</li>
+<li>密钥一次性配好；新效果只改配置。</li>
+<li>定价默认单条解锁；第 1 天写好 what is / how to 问答页（ChatGPT 常是冷启动主力）。</li>
+<li>72 小时 0 付费 → 停止加码，站可留作合集入口。</li>
+</ul>
+
+<h2>7. 对本站流水线的含义</h2>
+<ul>
+<li>侧栏词/站/运行数字来自本库，不伪造演示量级。</li>
+<li>标签（抢先/可跟/观察/已晚）是 MVP 启发式；效果词通道的 S2（多站 sitemap）与「模型词降级」已在方向上对齐。</li>
+<li>未接的 CT / 付费 SERP / 全量 GPT 探针在矩阵里保持「待做 / 需积分」，避免假装能力。</li>
+<li>本页随公开复盘可追加案例附录；原则变更应显式改版，而不是静默改口径。</li>
+</ul>
+
+<h2>8. 附：本文边界</h2>
+<ul>
+<li>不代替支付合规与版权审查；不提供侵权素材或绕过风控的方法。</li>
+<li>不自动注册域名、不下单。</li>
+<li>答主未公开的词无法核对；外部热度以当时公开页面为准。</li>
+</ul>
+</div>
+</section>
+<nav class="pg" aria-label="相邻页面"><a class="site-btn" href="matrix.html">上一页：流水线与矩阵</a><a class="site-btn site-btn-primary" href="playbook.html">下一页：关键词 Playbook</a></nav>
+<footer class="site-foot">
+  <div>新词雷达 / keyword-radar · MaynorAI 独立静态雷达 · MIT</div>
+  <div>Independent tool — not affiliated with aihusk / 哥飞 / Web.Cafe. Data from public sitemaps + authorized Web.Cafe API.</div>
+  <div>生成于 2026-11-02 21:29 CST (Asia/Shanghai)</div>
+</footer>
+</main>
+</div>
+<script src="../assets/theme.js" defer></script>
+</body>
+</html>

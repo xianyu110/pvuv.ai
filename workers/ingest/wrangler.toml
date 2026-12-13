@@ -9,18 +9,18 @@
 name = "pvuv-ingest"
 main = "src/index.ts"
 compatibility_date = "2026-06-01"
-account_id = "PLACEHOLDER_ACCOUNT_ID"
+account_id = "1d6a0776f498b7c9655139c212cdd69b"
 
 # Custom Domain: wrangler creates the proxied DNS record and the certificate
 # itself, so no manual DNS step is needed. The worker owns this hostname.
 routes = [
-  { pattern = "in.pvuv.ai", custom_domain = true }
+  { pattern = "in.momoai.asia", custom_domain = true }
 ]
 
 # KV: blocklist lookups for /v, site-config cache for whitelist validation
 kv_namespaces = [
-  { binding = "BLOCKLIST",   id = "PLACEHOLDER_KV_BLOCKLIST_ID" },
-  { binding = "SITE_CONFIG", id = "PLACEHOLDER_KV_SITE_CONFIG_ID" }
+  { binding = "BLOCKLIST",   id = "5e1d9170eb3748e88c060365405fa423" },
+  { binding = "SITE_CONFIG", id = "869dac4004c9460fb9b779bd192c1002" }
 ]
 
 # Queue producer: /in enqueues, consumer worker batch-writes to D1
@@ -32,7 +32,7 @@ queue = "pvuv-ingest"
 [[d1_databases]]
 binding = "DB"
 database_name = "pvuv-db"
-database_id = "PLACEHOLDER_D1_DATABASE_ID"
+database_id = "310ddc8d-68eb-4d3c-9a36-1d147450c2e4"
 
 [observability]
 enabled = true

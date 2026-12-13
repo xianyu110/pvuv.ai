@@ -3,13 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>{{name}}</title>
 <meta name="description" content="{{description}}">
 <!--
   Default homepage for a self-hosted pvuv.ai deployment.
 
   {{name}} / {{description}} are filled in server-side from the instance
-  settings (console → ⚙ Settings → Site & branding). For a fully custom page,
+  settings (console → Sites → Homepage settings). For a fully custom page,
   create workers/console/public/home.html (gitignored) instead — it replaces
   this page entirely on deploy. See DEPLOY.md "Customize the homepage".
 
@@ -19,6 +22,7 @@
   imposes no attribution requirement, so keep it to support the project or
   remove it freely (see README "Attribution (optional)").
 -->
+<script>(function(){try{var t=localStorage.getItem('pvuv.theme');document.documentElement.setAttribute('data-theme',(t==='light'||t==='dark')?t:'dark');}catch(e){document.documentElement.setAttribute('data-theme','dark');}})();</script>
 <link rel="stylesheet" href="/console.css">
 <style>
   body { font-size: 16px; line-height: 1.6; min-height: 100vh; display: grid; grid-template-rows: 1fr auto; }

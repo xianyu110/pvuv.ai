@@ -3,13 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>Dashboard — pvuv.ai</title>
+<script>(function(){try{var t=localStorage.getItem('pvuv.theme');document.documentElement.setAttribute('data-theme',(t==='light'||t==='dark')?t:'dark');}catch(e){document.documentElement.setAttribute('data-theme','dark');}})();</script>
 <link rel="stylesheet" href="/console.css">
 <style>
   /* page-specific: realtime strip, shadow banner, site switcher, chart tooltip,
      traffic-health strip, funnel, AI report prose */
   .rt { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; color: var(--text-3); font-size: 13px; flex-wrap: wrap; }
   .rt .rt-site { font-weight: 600; color: var(--text); padding-right: 10px; margin-right: 4px; border-right: 1px solid var(--border-2); }
+  .rt a.rt-site { color: var(--link); text-decoration: none; }
+  .rt a.rt-site:hover { text-decoration: underline; }
+  .site-ext-link { color: var(--link); font-size: 14px; font-weight: 600; text-decoration: none; padding: 2px 4px; border-radius: 4px; }
+  .site-ext-link:hover { text-decoration: underline; background: var(--surface-2); }
+  .site-ext-link[hidden] { display: none; }
   .rt .live { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; color: var(--text); }
   .rt .pulse { width: 9px; height: 9px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 0 rgba(52,211,153,.6); animation: pulse 1.8s infinite; }
   @keyframes pulse { 70% { box-shadow: 0 0 0 7px rgba(52,211,153,0); } 100% { box-shadow: 0 0 0 0 rgba(52,211,153,0); } }
@@ -115,6 +124,19 @@
   .ai-md ul { margin: 6px 0; padding-left: 20px; }
   .ai-md li { margin: 3px 0; }
   .ai-md strong { color: #e7ecf3; }
+
+  [data-theme="light"] .anomaly { border-color: var(--notice-info-border); background: var(--notice-info-bg); }
+  [data-theme="light"] .onboard { border-color: var(--notice-info-border); background: var(--notice-info-bg); }
+  [data-theme="light"] .onboard pre { background: #f6f8fb; border-color: #c5d4c8; color: #2f6b3a; }
+  [data-theme="light"] .hbar { background: #e2e8f0; }
+  [data-theme="light"] .fbar-wrap { background: #e8eef8; }
+  [data-theme="light"] .fstep .fx { background: var(--chip-x); }
+  [data-theme="light"] .fstep .fx:hover { background: var(--chip-x-hover); }
+  [data-theme="light"] .fchip.bad { background: var(--badge-bot-bg); }
+  [data-theme="light"] .fchip.warn { background: var(--badge-suspect-bg); }
+  [data-theme="light"] .ai-md h3, [data-theme="light"] .ai-md strong { color: var(--text); }
+  [data-theme="light"] .tt { box-shadow: 0 6px 18px rgba(15,23,42,.14); }
+  [data-theme="light"] .switch-pop { box-shadow: 0 10px 30px rgba(15,23,42,.14); }
 </style>
 </head>
 <body>
@@ -130,9 +152,11 @@
       <ul id="switchList" role="listbox"></ul>
     </div>
   </div>
+  <a id="siteExtLink" class="site-ext-link" href="#" target="_blank" rel="noopener noreferrer" hidden title="Open site">↗</a>
   <a id="visitorsLink" href="#" data-i18n="visitors →">visitors →</a>
   <div class="hdr-right">
   <select id="lang" aria-label="Language"></select>
+  <button type="button" id="themeBtn" class="btn icon theme-toggle" title="Switch to light mode" aria-label="Switch to light mode">☀</button>
   <select id="period" aria-label="Date range">
     <optgroup label="Rolling" data-i18n-label="Rolling">
       <option value="24h" data-i18n="Last 24 hours">Last 24 hours</option>
@@ -174,13 +198,12 @@
   <div class="alerts" id="alerts"></div>
   <div class="anomalies" id="anomalies"></div>
   <div class="filters" id="filters"></div>
-  <!-- Only the active section is in the DOM flow, and a section runs its
-       queries the first time it is opened. Everything used to live on one
-       long page and load at once, which on a busy site meant ~15 concurrent
-       live scans and a screen full of skeletons. -->
+  <!-- All sections are on one scrollable page (secnav scrolls to anchors).
+       Each section still lazy-loads via IntersectionObserver the first time
+       it enters (or nears) the viewport — avoids ~15 concurrent live scans. -->
   <div class="cards" id="cards"></div>
 
-  <section class="sec" data-sec="overview" hidden>
+  <section class="sec" id="overview" data-sec="overview">
   <div class="chart-head">
     <h2 id="chartTitle">Pageviews</h2>
     <div class="chart-ctrls">
@@ -192,14 +215,14 @@
 
   </section>
 
-  <section class="sec" data-sec="sources" hidden>
+<section class="sec" id="sources" data-sec="sources">
   <div class="grid2">
     <div><div class="sec-head"><h2 data-i18n="Top sources">Top sources</h2><span class="tabs" data-tabs="sources"></span><button class="all-btn" data-panel="sources" data-i18n="All →">All →</button></div><div class="panel" id="sources"></div></div>
     <div><div class="sec-head"><h2 data-i18n="Pages">Pages</h2><span class="tabs" data-tabs="pages"></span><button class="all-btn" data-panel="pages" data-i18n="All →">All →</button></div><div class="panel" id="pages"></div></div>
   </div>
   </section>
 
-  <section class="sec" data-sec="audience" hidden>
+<section class="sec" id="audience" data-sec="audience">
   <div class="grid2">
     <div><div class="sec-head"><h2 data-i18n="Locations">Locations</h2><span class="tabs" data-tabs="countries"></span><button class="all-btn" data-panel="countries" data-i18n="All →">All →</button></div><div class="panel" id="countries"></div></div>
     <div><div class="sec-head"><h2 data-i18n="Devices">Devices</h2><span class="tabs" data-tabs="devices"></span><button class="all-btn" data-panel="devices" data-i18n="All →">All →</button></div><div class="panel" id="devices"></div></div>
@@ -207,16 +230,7 @@
 
   </section>
 
-  <section class="sec" data-sec="vitals" hidden>
-  <div id="vitalsSec" hidden>
-    <h2 data-i18n="Web Vitals">Web Vitals</h2>
-    <div class="panel" id="vitals"></div>
-  </div>
-
-    <p class="muted" id="vitalsEmpty" hidden data-i18n="no data yet">no data yet</p>
-  </section>
-
-  <section class="sec" data-sec="campaigns" hidden>
+<section class="sec" id="campaigns" data-sec="campaigns">
   <div class="chart-head">
     <h2 data-i18n="Campaigns (UTM)">Campaigns (UTM)</h2>
     <div class="chart-ctrls">
@@ -235,20 +249,7 @@
 
   </section>
 
-  <section class="sec" data-sec="goals" hidden>
-  <div id="goalsSection" hidden>
-    <h2 data-i18n="Goals (custom events)">Goals (custom events)</h2>
-    <div class="panel" id="goals"></div>
-  </div>
-  <div id="ctitSection" hidden>
-    <h2 data-i18n="Conversion timing">Conversion timing</h2>
-    <div class="panel" id="ctit"></div>
-  </div>
-
-    <p class="muted" id="goalsEmpty" hidden data-i18n="no data yet">no data yet</p>
-  </section>
-
-  <section class="sec" data-sec="funnel" hidden>
+<section class="sec" id="funnel" data-sec="funnel">
   <div class="chart-head">
     <h2 data-i18n="Funnel">Funnel</h2>
     <div class="chart-ctrls">
@@ -279,7 +280,29 @@
 
   </section>
 
-  <section class="sec" data-sec="quality" hidden>
+<section class="sec" id="goals" data-sec="goals">
+  <div id="goalsSection" hidden>
+    <h2 data-i18n="Goals (custom events)">Goals (custom events)</h2>
+    <div class="panel" id="goals"></div>
+  </div>
+  <div id="ctitSection" hidden>
+    <h2 data-i18n="Conversion timing">Conversion timing</h2>
+    <div class="panel" id="ctit"></div>
+  </div>
+
+    <p class="muted" id="goalsEmpty" hidden data-i18n="no data yet">no data yet</p>
+  </section>
+
+<section class="sec" id="vitals" data-sec="vitals">
+  <div id="vitalsSec" hidden>
+    <h2 data-i18n="Web Vitals">Web Vitals</h2>
+    <div class="panel" id="vitals"></div>
+  </div>
+
+    <p class="muted" id="vitalsEmpty" hidden data-i18n="no data yet">no data yet</p>
+  </section>
+
+<section class="sec" id="quality" data-sec="quality">
   <h2 data-i18n="Traffic quality">Traffic quality</h2>
   <p class="sec-desc" data-i18n="How much of this range's traffic was invalid, which checks caught it, and how close each ratio is to its alert line.">How much of this range's traffic was invalid, which checks caught it, and how close each ratio is to its alert line.</p>
   <div class="panel" id="health"></div>
@@ -292,20 +315,20 @@
 
   </section>
 
-  <section class="sec" data-sec="adguard" hidden>
+<section class="sec" id="adguard" data-sec="adguard">
   <h2 data-i18n="Ad protection">Ad protection</h2>
   <div class="panel" id="adguard"></div>
 
   </section>
 
-  <section class="sec" data-sec="suspicious" hidden>
+<section class="sec" id="suspicious" data-sec="suspicious">
   <div class="sec-head"><h2 data-i18n="Suspicious visitors">Suspicious visitors</h2><a class="all-btn" id="trafficAll" href="#" data-i18n="All visitors →">All visitors →</a></div>
   <p class="sec-desc" data-i18n="Visitors whose bot score reached 30 or more in this range, worst first — click one to replay its journey.">Visitors whose bot score reached 30 or more in this range, worst first — click one to replay its journey.</p>
   <div class="panel" id="traffic"></div>
 
   </section>
 
-  <section class="sec" data-sec="ai" hidden>
+<section class="sec" id="ai" data-sec="ai">
   <div class="chart-head">
     <h2 data-i18n="AI report">AI report</h2>
     <div class="chart-ctrls">
@@ -331,6 +354,10 @@ document.getElementById('trafficAll').href = `/visitor.html?site=${encodeURIComp
 // deep link into the journey finder pre-filtered to one page path
 const visitorsByPath = (path) =>
   `/visitor.html?site=${encodeURIComponent(site)}&path=${encodeURIComponent(path)}`;
+// Path cell → visitor finder (df4e879 UX). Row click still filters when the
+// target is not this link (see renderBreakdown / openAll).
+const pathAnalysisLink = (path) =>
+  `<a class="path-link" href="${visitorsByPath(path)}" title="${te('See visitors who opened this page')}">${esc(path)}</a>`;
 let siteName = site; // replaced with the friendly name once /api/sites loads
 let brandName = 'pvuv.ai'; // instance brand (configurable), for the tab title suffix
 const PREF_KEY = 'pvuv.chartPrefs';
@@ -523,9 +550,9 @@ const CHANNEL_ICON = {
 const dimConfig = {
   source:      { label: 'Sources',   note: '* Sessions that STARTED in this period, from session-level attribution. The Sessions card above counts sessions that recorded a pageview, so the two differ by sessions that only sent behaviour beacons — almost entirely bots.', headers: ['Source', 'Sessions*', 'PV', 'Non-bot PV', 'Visitors'], val: (r) => r.key, bar: (r) => r.uv, icon: (r) => sourceIcon(r.key), cells: (r) => [`<span title="${esc(r.key)}">${esc(sourceLabel(r.key))}</span>`, fmt(r.sessions), fmt(r.pv), fmt(r.pv_clean), fmt(r.uv)] },
   channel:     { label: 'Channels',  note: '* Sessions that STARTED in this period, from session-level attribution. The Sessions card above counts sessions that recorded a pageview, so the two differ by sessions that only sent behaviour beacons — almost entirely bots.', headers: ['Channel', 'Sessions*', 'PV', 'Non-bot PV', 'Visitors'], val: (r) => r.key, bar: (r) => r.uv, icon: (r) => `<span class="favi-generic">${CHANNEL_ICON[r.key] || '🔗'}</span>`, cells: (r) => [te(CHANNEL_LABEL[r.key] || r.key), fmt(r.sessions), fmt(r.pv), fmt(r.pv_clean), fmt(r.uv)] },
-  page:        { label: 'Pages',     headers: ['Path', 'PV', 'Non-bot PV', 'Visitors', 'Bounces'], val: (r) => r.path, bar: (r) => r.uv, cells: (r) => [esc(r.path), fmt(r.pv), fmt(r.pv_clean), fmt(r.uv), fmt(r.bounces)] },
-  entry_page:  { label: 'Entry',     headers: ['Entry page', 'Sessions', 'Visitors'], val: (r) => r.key, bar: (r) => r.uv, cells: (r) => [esc(r.key), fmt(r.sessions), fmt(r.uv)] },
-  exit_page:   { label: 'Exit',      headers: ['Exit page', 'Sessions', 'Visitors'], val: (r) => r.key, bar: (r) => r.uv, cells: (r) => [esc(r.key), fmt(r.sessions), fmt(r.uv)] },
+  page:        { label: 'Pages',     headers: ['Path', 'PV', 'Non-bot PV', 'Visitors', 'Bounces'], val: (r) => r.path, bar: (r) => r.uv, cells: (r) => [pathAnalysisLink(r.path), fmt(r.pv), fmt(r.pv_clean), fmt(r.uv), fmt(r.bounces)] },
+  entry_page:  { label: 'Entry',     headers: ['Entry page', 'Sessions', 'Visitors'], val: (r) => r.key, bar: (r) => r.uv, cells: (r) => [pathAnalysisLink(r.key), fmt(r.sessions), fmt(r.uv)] },
+  exit_page:   { label: 'Exit',      headers: ['Exit page', 'Sessions', 'Visitors'], val: (r) => r.key, bar: (r) => r.uv, cells: (r) => [pathAnalysisLink(r.key), fmt(r.sessions), fmt(r.uv)] },
   country:     { label: 'Countries', headers: ['Country', 'PV', 'Non-bot PV', 'Visitors'], val: (r) => r.key, bar: (r) => r.uv, icon: (r) => flagEmoji(r.key), cells: (r) => [esc(countryLabel(r.key)), fmt(r.pv), fmt(r.pv_clean), fmt(r.uv)] },
   region:      { label: 'Regions',   headers: ['Region', 'PV', 'Non-bot PV', 'Visitors'], val: (r) => r.key, bar: (r) => r.uv, cells: geoCell },
   city:        { label: 'Cities',    headers: ['City', 'PV', 'Non-bot PV', 'Visitors'], val: (r) => r.key, bar: (r) => r.uv, cells: geoCell },
@@ -582,7 +609,10 @@ function renderBreakdown(elId, dim, rows) {
   rows = prepRows(dim, rows);
   el.innerHTML = rows.length ? breakdownTableHTML(dim, rows, clickable) : `<p class="muted">${te('no data yet')}</p>`;
   if (clickable) el.querySelectorAll('tr.clickable').forEach((tr) =>
-    tr.addEventListener('click', () => { const r = rows[Number(tr.dataset.i)]; addFilter(dim, dimConfig[dim].val(r), r.keys); }));
+    tr.addEventListener('click', (e) => {
+      if (e.target.closest('a')) return; // path analysis link — don't also filter
+      const r = rows[Number(tr.dataset.i)]; addFilter(dim, dimConfig[dim].val(r), r.keys);
+    }));
 }
 
 // ── tabbed breakdown panels (Plausible-style dimension switchers)
@@ -627,7 +657,8 @@ async function openAll(mount) {
     ? breakdownTableHTML(dim, rows, clickable)
       + (clickable ? `<p class="muted" style="font-size:12px;margin:10px 2px 0">${te('Click a row to filter the dashboard by it.')}</p>` : '')
     : `<p class="muted">${te('no data yet')}</p>`;
-  if (clickable) document.getElementById('modalBody').querySelectorAll('tr.clickable').forEach((tr) => tr.addEventListener('click', () => {
+  if (clickable) document.getElementById('modalBody').querySelectorAll('tr.clickable').forEach((tr) => tr.addEventListener('click', (e) => {
+    if (e.target.closest('a')) return; // path analysis link — don't also filter
     const r = rows[Number(tr.dataset.i)]; addFilter(dim, cfg.val(r), r.keys); closeModal();
   }));
 }
@@ -1313,12 +1344,11 @@ async function downloadData() {
 }
 document.getElementById('dlBtn').addEventListener('click', downloadData);
 
-// ── sections load ON DEMAND ────────────────────────────────────────────────
-// Everything used to sit on one long page and load at once: ~15 concurrent
-// requests, nearly all of them live scans over the period. On a busy site that
-// meant nothing rendered at all until the slowest finished. Now opening the
-// page costs the header (cards + alerts) plus ONE section, and a section runs
-// its queries the first time it is opened.
+// ── sections: all visible, lazy-load on intersect ─────────────────────────
+// The page is one long scroll; secnav jumps to anchors. Loaders still run
+// only when a section first enters (or nears) the viewport, or when the
+// period/filters change for sections already loaded — avoids ~15 concurrent
+// live scans on first paint.
 const SECTION_LOADERS = {
   overview:   () => loadChart(),
   sources:    () => Promise.all([loadPanel('sources'), loadPanel('pages')]),
@@ -1356,15 +1386,78 @@ async function loadQuality() {
     : `<p class="muted">${te('no signals fired — traffic looks clean')}</p>`;
 }
 
-async function showSection(sec, { push = true } = {}) {
+function ensureSectionLoaded(sec) {
+  if (!SECTION_LOADERS[sec]) return Promise.resolve();
+  if (secLoadedAt.get(sec) === dataGen) return Promise.resolve();
+  secLoadedAt.set(sec, dataGen);
+  return SECTION_LOADERS[sec]().catch(() => { secLoadedAt.delete(sec); });
+}
+
+function setActiveSec(sec, { push = true } = {}) {
   if (!SECTION_LOADERS[sec]) sec = 'overview';
   activeSec = sec;
-  document.querySelectorAll('section.sec').forEach((el) => { el.hidden = el.dataset.sec !== sec; });
   document.querySelectorAll('#secnav a').forEach((a) => a.classList.toggle('active', a.dataset.target === sec));
   if (push) history.replaceState(null, '', '#' + sec);
-  if (secLoadedAt.get(sec) === dataGen) return;      // already current
-  secLoadedAt.set(sec, dataGen);
-  try { await SECTION_LOADERS[sec](); } catch { secLoadedAt.delete(sec); }
+}
+
+let spyLock = false;
+let spyLockTimer = 0;
+function lockSpy(ms = 800) {
+  spyLock = true;
+  clearTimeout(spyLockTimer);
+  spyLockTimer = setTimeout(() => { spyLock = false; }, ms);
+}
+
+async function showSection(sec, { push = true, scroll = true } = {}) {
+  if (!SECTION_LOADERS[sec]) sec = 'overview';
+  setActiveSec(sec, { push });
+  const el = document.querySelector(`section.sec[data-sec="${sec}"]`);
+  if (scroll && el) {
+    lockSpy();
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  await ensureSectionLoaded(sec);
+}
+
+function sectionNearViewport(el) {
+  const r = el.getBoundingClientRect();
+  const slack = 240;
+  return r.top < window.innerHeight + slack && r.bottom > -slack;
+}
+
+function reloadVisibleSections() {
+  document.querySelectorAll('section.sec').forEach((el) => {
+    if (sectionNearViewport(el)) ensureSectionLoaded(el.dataset.sec);
+  });
+}
+
+let secObserver = null;
+function setupSectionObserver() {
+  if (secObserver) secObserver.disconnect();
+  if (!('IntersectionObserver' in window)) {
+    // fallback: load everything once (rare old browsers)
+    SECTION_ORDER.forEach((s) => ensureSectionLoaded(s));
+    return;
+  }
+  secObserver = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      ensureSectionLoaded(e.target.dataset.sec);
+    }
+  }, { root: null, rootMargin: '220px 0px', threshold: 0.01 });
+  document.querySelectorAll('section.sec').forEach((el) => secObserver.observe(el));
+}
+
+function updateActiveFromScroll() {
+  if (spyLock) return;
+  const offset = (parseInt(getComputedStyle(document.documentElement).getPropertyValue('--hdr-h')) || 55) + 48;
+  let current = SECTION_ORDER[0];
+  for (const sec of SECTION_ORDER) {
+    const el = document.querySelector(`section.sec[data-sec="${sec}"]`);
+    if (!el) continue;
+    if (el.getBoundingClientRect().top <= offset + 8) current = sec;
+  }
+  if (current !== activeSec) setActiveSec(current, { push: true });
 }
 
 async function load() {
@@ -1375,7 +1468,11 @@ async function load() {
   renderCards(ov, null);          // paint 11/12 cards the instant overview lands
   renderShadowBanner(ov);
   renderSecNav();
-  const section = showSection(activeSec, { push: false });
+  setupSectionObserver();
+  // chart (overview) + anything already on screen; IO catches the rest on scroll
+  const section = ensureSectionLoaded('overview');
+  reloadVisibleSections();
+  if (activeSec && activeSec !== 'overview') ensureSectionLoaded(activeSec);
   const al = await loadAlerts();  // alerts scans more — refine the Forged-search card when it arrives
   renderCards(ov, al);
   await section;
@@ -1426,8 +1523,12 @@ async function pollRealtime() {
     const r = await fetch(`/api/sites/${site}/realtime`);
     if (r.status === 401) { location.href = '/login.html'; return; }
     const d = await r.json();
+    const siteHref = siteLiveUrl(siteDomainPrimary);
+    const titleHtml = siteHref
+      ? `<a class="rt-site" href="${esc(siteHref)}" target="_blank" rel="noopener noreferrer" title="${esc(siteHref)}">${esc(siteName)}</a>`
+      : `<span class="rt-site">${esc(siteName)}</span>`;
     document.getElementById('realtime').innerHTML =
-      `<span class="rt-site">${esc(siteName)}</span>` +
+      titleHtml +
       `<span class="live"><span class="pulse"></span>${fmt(d.online)} ${te('online now')}</span>` +
       `<span class="muted">${fmt(d.pageviews)} ${te('views')} / ${d.window_minutes}m</span>` +
       sparkline(d.minutes || []);
@@ -1468,6 +1569,12 @@ async function loadSiteName() {
     if (s) { if (s.name) siteName = s.name; siteDomainPrimary = siteDomain(s); siteShadowUntil = s.shadow_until || 0; }
   } catch { /* fall back to the id */ }
   document.getElementById('titleText').textContent = siteName;
+  const ext = document.getElementById('siteExtLink');
+  const live = siteLiveUrl(siteDomainPrimary);
+  if (ext) {
+    if (live) { ext.href = live; ext.hidden = false; ext.title = live; }
+    else { ext.hidden = true; ext.removeAttribute('href'); }
+  }
   setTitle();
   const me = allSites.find((x) => x.site_id === site);
   if (me && me.has_data === 0) startOnboarding(me);
@@ -1539,6 +1646,11 @@ function renderShadowBanner(o) {
 
 // ── site switcher: click the name → searchable dropdown to jump to another site
 function siteDomain(s) { try { return (JSON.parse(s.allowed_domains || '[]')[0]) || ''; } catch { return ''; } }
+// https:// + first allowed domain (strip accidental scheme; keep host as stored)
+function siteLiveUrl(domain) {
+  const d = String(domain || '').trim().replace(/^https?:\/\//i, '').replace(/\/$/, '');
+  return d ? 'https://' + d : '';
+}
 function renderSwitchList(filter) {
   const f = (filter || '').trim().toLowerCase();
   const items = allSites.filter((s) => !f
@@ -1962,7 +2074,7 @@ async function loadCtit(hasGoals) {
   const bars = d.buckets.map((b) => `
     <div style="display:flex;align-items:center;gap:10px;margin:3px 0">
       <span class="muted" style="width:56px;text-align:right;font-size:12px">${esc(b.label)}</span>
-      <div style="flex:1;background:#1d222c;border-radius:4px;height:14px;overflow:hidden">
+      <div style="flex:1;background:var(--surface-3);border-radius:4px;height:14px;overflow:hidden">
         <div style="width:${(b.n / max * 100).toFixed(1)}%;height:100%;background:${b.label === '<10s' && d.flag ? '#f87171' : '#3b82f6'}"></div>
       </div>
       <span class="num" style="width:70px;font-size:12px">${fmt(b.n)} <span class="muted">${pctf(b.n / d.n)}</span></span>
@@ -1986,14 +2098,8 @@ renderFilters();
 buildTabs();
 renderFunnelSteps();
 
-// ── section nav: one pill per visible section; the active pill follows the
-// scroll position. Hidden sections (no goals / no vitals yet) are skipped, so
-// the nav always reflects what the page actually shows.
+// ── section nav: in-page anchors + scroll-spy highlight ───────────────────
 const SEC_LABEL = { overview: 'Overview', trend: 'Trend', sources: 'Sources', audience: 'Audience', vitals: 'Web Vitals', campaigns: 'Campaigns', goals: 'Goals', funnel: 'Funnel', quality: 'Traffic quality', adguard: 'Ad protection', suspicious: 'Suspicious', ai: 'AI report' };
-// The nav is a TAB BAR now, not a scroll-spy: every entry is always listed
-// (a stable set is easier to navigate than one that grows as data loads), and
-// clicking one swaps the visible section and loads it if it has not been
-// opened for the current period/filters yet.
 function renderSecNav() {
   const ul = document.getElementById('secnav');
   ul.innerHTML = SECTION_ORDER
@@ -2001,17 +2107,24 @@ function renderSecNav() {
     .join('');
   ul.querySelectorAll('a').forEach((a) => a.addEventListener('click', (e) => {
     e.preventDefault();
-    showSection(a.dataset.target);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    showSection(a.dataset.target, { push: true, scroll: true });
   }));
 }
-window.addEventListener('hashchange', () => showSection(location.hash.slice(1), { push: false }));
+window.addEventListener('hashchange', () => showSection(location.hash.slice(1), { push: false, scroll: true }));
+window.addEventListener('scroll', () => {
+  if (updateActiveFromScroll._raf) return;
+  updateActiveFromScroll._raf = requestAnimationFrame(() => {
+    updateActiveFromScroll._raf = 0;
+    updateActiveFromScroll();
+  });
+}, { passive: true });
 // load the site meta (name, domain, shadow_until) before the first render so the
 // header and shadow banner are correct on first paint
 loadBrand();
 // language switcher: mount the picker, apply static labels, and on change
 // re-render everything that builds text dynamically (charts, tables, panels).
 window.PVI18N.mountSelect(document.getElementById('lang'));
+window.PVTHEME.mountToggle(document.getElementById('themeBtn'));
 window.PVI18N.applyStatic();
 document.addEventListener('pvuv:lang', () => {
   buildTabs();
@@ -2027,7 +2140,14 @@ document.addEventListener('pvuv:lang', () => {
 (async () => {
   const deep = location.hash.slice(1);
   if (SECTION_LOADERS[deep]) activeSec = deep;   // honour a shared #section link
-  await loadSiteName(); load(); pollRealtime(); loadAnomalies();
+  await loadSiteName();
+  await load();
+  pollRealtime();
+  loadAnomalies();
+  if (deep && SECTION_LOADERS[deep]) {
+    // after layout, jump to the deep-linked section (no hide/show)
+    requestAnimationFrame(() => showSection(deep, { push: false, scroll: true }));
+  }
 })();
 setInterval(pollRealtime, 15000);
 </script>

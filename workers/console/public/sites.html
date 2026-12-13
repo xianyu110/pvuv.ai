@@ -3,7 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>Sites — pvuv.ai</title>
+<script>(function(){try{var t=localStorage.getItem('pvuv.theme');document.documentElement.setAttribute('data-theme',(t==='light'||t==='dark')?t:'dark');}catch(e){document.documentElement.setAttribute('data-theme','dark');}})();</script>
 <link rel="stylesheet" href="/console.css">
 <style>
   .brand img.logo { height: 28px; display: block; }
@@ -13,8 +17,13 @@
   .scards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-top: 14px; }
   .scard { display: block; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px; color: inherit; transition: border-color .12s, background .12s, transform .12s; }
   .scard:hover { border-color: var(--border-3); background: #191d26; text-decoration: none; transform: translateY(-1px); }
-  .scard .name { font-weight: 700; font-size: 15px; }
+  .scard .name { font-weight: 700; font-size: 15px; color: var(--link); text-decoration: none; display: inline-block; }
+  .scard .name:hover { text-decoration: underline; }
   .scard .dom { color: var(--muted); font-size: 12px; margin-top: 2px; word-break: break-all; }
+  .scard a.dom { color: var(--link); text-decoration: none; display: inline-block; }
+  .scard a.dom:hover { text-decoration: underline; }
+  .scard .dash { display: block; color: inherit; text-decoration: none; margin-top: 0; }
+  .scard .dash:hover { text-decoration: none; color: inherit; }
   .scard .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
   .scard .stat .v { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .scard .stat .k { color: var(--muted); font-size: 11px; }
@@ -46,6 +55,26 @@
   .helpbox { font-size: 12px; color: var(--muted); background: #0c1117; border: 1px solid var(--border); border-radius: var(--radius); padding: 10px; }
   @media (max-width: 560px) { form.create { grid-template-columns: 1fr; } form.create button[type="submit"], form.create .actions, form.create .section-title, form.create .subform, .err, .full { grid-column: span 1; } }
   #ranking th { white-space: nowrap; }
+  [data-theme="light"] .scard:hover { background: var(--surface-2); }
+  [data-theme="light"] form.create .section-title strong { color: var(--text-3); }
+  [data-theme="light"] .snippet { background: #f6f8fb; border-color: #c5d4c8; }
+  [data-theme="light"] .snippet pre { color: #2f6b3a; }
+  [data-theme="light"] .helpbox { background: var(--surface-2); }
+  .filters { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .filter-row { display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+  .filter-row .flabel { flex: 0 0 auto; min-width: 64px; padding-top: 5px; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .filter-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .fchip { appearance: none; border: 1px solid var(--border-2); background: var(--surface); color: var(--text-2); border-radius: 999px; padding: 4px 11px; font-size: 12.5px; line-height: 1.35; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+  .fchip:hover { border-color: var(--border-3); color: var(--text); background: var(--surface-2); }
+  .fchip.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--surface)); color: var(--text); font-weight: 600; }
+  .fchip .n { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 11.5px; font-weight: 500; }
+  .fchip.active .n { color: var(--accent); }
+  .filter-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .filter-meta button.linkish { background: none; border: 0; color: var(--accent); cursor: pointer; padding: 0; font-size: 12px; }
+  .filter-meta button.linkish:hover { text-decoration: underline; }
+  .scard .ctype { margin-top: 6px; }
+  .scard.hidden-by-filter { display: none; }
+  [data-theme="light"] .fchip.active { background: color-mix(in srgb, var(--accent) 12%, #fff); }
 </style>
 </head>
 <body>
@@ -54,6 +83,8 @@
   <span class="brand" id="brand">pvuv.ai</span>
   <div class="hdr-right">
     <select id="lang" aria-label="Language"></select>
+    <button type="button" id="themeBtn" class="btn icon theme-toggle" title="Switch to light mode" aria-label="Switch to light mode">☀</button>
+    <a href="/radar/" class="btn" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" ry="7" fill="#2563eb"/><text x="16" y="23" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="18" font-weight="700" fill="#fff">R</text></svg>新词雷达</a>
     <a href="/health.html" id="selfcheckLink" class="btn" data-i18n="Self-check">Self-check</a>
     <button id="logout" class="btn" data-i18n="Sign out">Sign out</button>
   </div>
@@ -81,6 +112,24 @@
       </select>
       <button class="btn primary" id="btnAdd">＋ <span data-i18n="New site">New site</span></button>
       <button class="btn icon" id="btnSettings" title="Settings" data-i18n-title="Settings" aria-label="Settings">⚙</button>
+    </div>
+  </div>
+  <div class="filters" id="siteFilters" hidden>
+    <div class="filter-row" data-dim="type">
+      <span class="flabel" data-i18n="Type">Type</span>
+      <div class="filter-chips" id="chipsType"></div>
+    </div>
+    <div class="filter-row" data-dim="traffic">
+      <span class="flabel" data-i18n="Traffic">Traffic</span>
+      <div class="filter-chips" id="chipsTraffic"></div>
+    </div>
+    <div class="filter-row" data-dim="human">
+      <span class="flabel" data-i18n="Human share">Human share</span>
+      <div class="filter-chips" id="chipsHuman"></div>
+    </div>
+    <div class="filter-meta">
+      <span id="filterCount"></span>
+      <button type="button" class="linkish" id="filterClear" hidden data-i18n="Clear filters">Clear filters</button>
     </div>
   </div>
   <div id="sites"><p class="loading" data-i18n="loading…">loading…</p></div>
@@ -247,52 +296,247 @@ document.querySelectorAll('.panel .close').forEach((b) =>
 const fmt = (n) => n == null ? '–' : Number(n).toLocaleString('en-US');
 const dur = (ms) => ms == null ? '–' : ms >= 60000 ? Math.floor(ms/60000)+'m '+Math.round(ms%60000/1000)+'s' : Math.round((ms||0)/1000)+'s';
 
+// --- multi-dimension site filters (type / traffic / human) -----------------
+// Type comes from site-categories.json (built from site-registry). Traffic and
+// human are derived from the same period summary already shown on each card.
+const SITE_FILTERS_KEY = 'pvuv.sitesFilters';
+const TRAFFIC_HIGH = 100; // PV in selected period
+const TRAFFIC_MID = 10;
+let categoryById = {}; // site_id → 'video' | 'other' | 'cyber'
+let sitesCache = [];
+let summaryById = {};
+let uvApprox = false;
+let filters = { type: 'all', traffic: 'all', human: 'all' };
+
+function loadFilterState() {
+  try {
+    const raw = localStorage.getItem(SITE_FILTERS_KEY);
+    if (!raw) return;
+    const o = JSON.parse(raw);
+    if (o && typeof o === 'object') {
+      if (['all', 'video', 'other', 'cyber', 'unknown'].includes(o.type)) filters.type = o.type;
+      if (['all', 'high', 'mid', 'low', 'none'].includes(o.traffic)) filters.traffic = o.traffic;
+      if (['all', 'high', 'mid', 'low', 'none'].includes(o.human)) filters.human = o.human;
+    }
+  } catch { /* keep defaults */ }
+}
+function saveFilterState() {
+  try { localStorage.setItem(SITE_FILTERS_KEY, JSON.stringify(filters)); } catch {}
+}
+function siteDomains(s) {
+  try {
+    const d = JSON.parse(s.allowed_domains || '[]');
+    return Array.isArray(d) ? d.map((x) => String(x || '').trim()).filter(Boolean) : [];
+  } catch { return []; }
+}
+function siteDomain(s) { return siteDomains(s)[0] || ''; }
+function siteLiveUrl(domain) {
+  const d = String(domain || '').trim().replace(/^https?:\/\//i, '').replace(/\/$/, '');
+  return d ? 'https://' + d : '';
+}
+function siteType(id) {
+  const c = categoryById[id];
+  return c === 'video' || c === 'other' || c === 'cyber' ? c : 'unknown';
+}
+function sitePv(id) { return Number(summaryById[id]?.pv) || 0; }
+function siteHumanPct(id) {
+  const o = summaryById[id];
+  if (!o || !o.pv) return null;
+  return ((o.clean_count + o.suspect_count) / o.pv) * 100;
+}
+function trafficBucket(pv) {
+  if (!pv) return 'none';
+  if (pv >= TRAFFIC_HIGH) return 'high';
+  if (pv >= TRAFFIC_MID) return 'mid';
+  return 'low';
+}
+function humanBucket(pct) {
+  if (pct == null) return 'none';
+  if (pct >= 80) return 'high';
+  if (pct >= 50) return 'mid';
+  return 'low';
+}
+function typeLabel(k) {
+  return ({ video: t('Video templates'), other: t('Other tools'), cyber: t('Cyber experiences'), unknown: t('Uncategorized'), all: t('All') })[k] || k;
+}
+function trafficLabel(k) {
+  return ({ high: t('High'), mid: t('Medium'), low: t('Low'), none: t('No data'), all: t('All') })[k] || k;
+}
+function humanLabel(k) {
+  return ({ high: '≥80%', mid: t('Medium'), low: t('Low'), none: t('No data'), all: t('All') })[k] || k;
+}
+function matchesFilters(s) {
+  if (filters.type !== 'all' && siteType(s.site_id) !== filters.type) return false;
+  if (filters.traffic !== 'all' && trafficBucket(sitePv(s.site_id)) !== filters.traffic) return false;
+  if (filters.human !== 'all' && humanBucket(siteHumanPct(s.site_id)) !== filters.human) return false;
+  return true;
+}
+function countFor(dim, value) {
+  return sitesCache.filter((s) => {
+    const saved = filters[dim];
+    filters[dim] = value;
+    const ok = matchesFilters(s);
+    filters[dim] = saved;
+    return ok;
+  }).length;
+}
+function renderFilterChips() {
+  const box = document.getElementById('siteFilters');
+  if (!sitesCache.length) { box.hidden = true; return; }
+  box.hidden = false;
+  const specs = [
+    { id: 'chipsType', dim: 'type', keys: ['all', 'video', 'other', 'cyber', 'unknown'], label: typeLabel },
+    { id: 'chipsTraffic', dim: 'traffic', keys: ['all', 'high', 'mid', 'low', 'none'], label: trafficLabel },
+    { id: 'chipsHuman', dim: 'human', keys: ['all', 'high', 'mid', 'low', 'none'], label: humanLabel },
+  ];
+  for (const spec of specs) {
+    const el = document.getElementById(spec.id);
+    el.innerHTML = spec.keys.map((k) => {
+      // hide Uncategorized chip when none exist (unless selected)
+      if (spec.dim === 'type' && k === 'unknown' && filters.type !== 'unknown' && !sitesCache.some((s) => siteType(s.site_id) === 'unknown')) return '';
+      const n = countFor(spec.dim, k);
+      const active = filters[spec.dim] === k ? ' active' : '';
+      return `<button type="button" class="fchip${active}" data-dim="${spec.dim}" data-val="${k}">${esc(spec.label(k))}<span class="n">${n}</span></button>`;
+    }).join('');
+  }
+  const visible = sitesCache.filter(matchesFilters).length;
+  const active = filters.type !== 'all' || filters.traffic !== 'all' || filters.human !== 'all';
+  document.getElementById('filterCount').textContent = active
+    ? t('Showing {shown} of {total}').replace('{shown}', String(visible)).replace('{total}', String(sitesCache.length))
+    : t('{n} sites').replace('{n}', String(sitesCache.length));
+  document.getElementById('filterClear').hidden = !active;
+}
+function applyCardVisibility() {
+  const root = document.querySelector('#sites .scards');
+  if (!root) return;
+  let shown = 0;
+  for (const card of root.querySelectorAll('.scard')) {
+    const id = card.getAttribute('data-id');
+    const s = sitesCache.find((x) => x.site_id === id);
+    const ok = s ? matchesFilters(s) : false;
+    card.classList.toggle('hidden-by-filter', !ok);
+    if (ok) shown++;
+  }
+  let empty = document.getElementById('filterEmpty');
+  if (!shown && sitesCache.length) {
+    if (!empty) {
+      empty = document.createElement('p');
+      empty.id = 'filterEmpty';
+      empty.className = 'empty';
+      root.parentNode.appendChild(empty);
+    }
+    empty.hidden = false;
+    empty.textContent = t('No sites match these filters.');
+  } else if (empty) {
+    empty.hidden = true;
+  }
+}
+function onFilterClick(e) {
+  const btn = e.target.closest('.fchip');
+  if (!btn) return;
+  const dim = btn.dataset.dim;
+  const val = btn.dataset.val;
+  if (!dim || !val) return;
+  filters[dim] = val;
+  saveFilterState();
+  renderFilterChips();
+  applyCardVisibility();
+}
+document.getElementById('siteFilters').addEventListener('click', onFilterClick);
+document.getElementById('filterClear').addEventListener('click', () => {
+  filters = { type: 'all', traffic: 'all', human: 'all' };
+  saveFilterState();
+  renderFilterChips();
+  applyCardVisibility();
+});
+loadFilterState();
+
+async function ensureCategories() {
+  if (Object.keys(categoryById).length) return;
+  try {
+    const d = await (await fetch('/site-categories.json')).json();
+    categoryById = d.by_site_id || {};
+  } catch { categoryById = {}; }
+}
+
 async function loadSites() {
   const period = document.getElementById('period').value;
+  const el = document.getElementById('sites');
+  await ensureCategories();
   const r = await guard(await fetch('/api/sites'));
   const { sites } = await r.json();
-  const el = document.getElementById('sites');
   if (!sites.length) {
+    sitesCache = [];
+    document.getElementById('siteFilters').hidden = true;
     el.innerHTML = `<p class="empty">${te('No sites yet — use the “＋ New site” button to add one.')}<br>`
       + `${te('Just deployed?')} <a href="/health.html" style="color:#7ab3ff;text-decoration:none">${te('Run the self-check ↗')}</a></p>`;
     return;
   }
-  // one card per site, each showing its own overview so all sites' numbers
-  // are visible at a glance on this page; click a card for the full dashboard
-  el.innerHTML = '<div class="scards">' + sites.map((s) => `
-    <a class="scard" href="/site.html?id=${esc(s.site_id)}" data-id="${esc(s.site_id)}">
-      <div class="name">${esc(s.name)}</div>
-      <div class="dom">${esc(JSON.parse(s.allowed_domains).join(', '))}</div>
+
+  // ONE request for every card. /api/sites/summary reads completed days from
+  // the rollups and aggregates all sites in a single pass. Sort cards by
+  // pageviews (high → low) for the selected period before rendering.
+  summaryById = {};
+  uvApprox = false;
+  try {
+    const d = await (await fetch(`/api/sites/summary?period=${period}`)).json();
+    uvApprox = !!d.uv_approx;
+    for (const o of d.sites || []) summaryById[o.site_id] = o;
+  } catch { /* cards still render; stats stay empty */ }
+
+  sites.sort((a, b) => {
+    const pa = summaryById[a.site_id]?.pv || 0;
+    const pb = summaryById[b.site_id]?.pv || 0;
+    if (pb !== pa) return pb - pa;
+    return String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' });
+  });
+  sitesCache = sites;
+
+  el.innerHTML = '<div class="scards">' + sites.map((s) => {
+    const typ = siteType(s.site_id);
+    const typeTag = typ === 'unknown' ? '' : `<div class="ctype"><span class="tag">${esc(typeLabel(typ))}</span></div>`;
+    const domains = siteDomains(s);
+    const live = siteLiveUrl(domains[0]);
+    const nameHtml = live
+      ? `<a class="name" href="${esc(live)}" target="_blank" rel="noopener noreferrer" title="${esc(live)}">${esc(s.name)}</a>`
+      : `<div class="name" style="color:var(--text)">${esc(s.name)}</div>`;
+    const domHtml = domains.length
+      ? (live
+          ? `<a class="dom" href="${esc(live)}" target="_blank" rel="noopener noreferrer">${esc(domains.join(', '))}</a>`
+          : `<div class="dom">${esc(domains.join(', '))}</div>`)
+      : '';
+    return `
+    <div class="scard" data-id="${esc(s.site_id)}" data-type="${esc(typ)}">
+      ${nameHtml}
+      ${domHtml}
+      ${typeTag}
+      <a class="dash" href="/site.html?id=${esc(s.site_id)}">
       <div class="stats" id="st-${esc(s.site_id)}">
         <div class="stat"><div class="v">…</div><div class="k">${te('Pageviews')}</div></div>
         <div class="stat"><div class="v">…</div><div class="k">${te('Visitors')}</div></div>
         <div class="stat"><div class="v">…</div><div class="k">${te('Sessions')}</div></div>
       </div>
       <div class="foot"><span class="tag" title="${te('Timezone')}">🕒 ${esc(s.timezone || 'UTC')}</span><span class="tag" title="${te('Ad protection mode')}">🛡 ${te(s.adguard_mode || 'off')}</span><span class="spacer"></span><span class="tag good" id="hs-${esc(s.site_id)}"></span></div>
-    </a>`).join('') + '</div>';
+      </a>
+    </div>`;
+  }).join('') + '</div>';
 
-  // ONE request for every card. This used to be one /overview per site, and
-  // /overview is a live raw scan of the whole period — a dozen sites meant a
-  // dozen concurrent whole-period scans, so the grid sat on "…" for a long time
-  // whenever one site was busy. /api/sites/summary reads completed days from
-  // the rollups and aggregates all sites in a single pass.
-  try {
-    const d = await (await fetch(`/api/sites/summary?period=${period}`)).json();
-    for (const o of d.sites || []) {
-      const st = document.getElementById('st-' + o.site_id);
-      const hs = document.getElementById('hs-' + o.site_id);
-      if (!st || !hs) continue;
-      const human = o.pv ? (((o.clean_count + o.suspect_count) / o.pv) * 100).toFixed(0) : 0;
-      st.innerHTML = `
-        <div class="stat"><div class="v">${fmt(o.pv)}</div><div class="k">${te('Pageviews')}</div></div>
-        <div class="stat"${d.uv_approx ? ` title="${te('uv-approx')}"` : ''}><div class="v">${d.uv_approx ? '≈' : ''}${fmt(o.uv)}</div><div class="k">${te('Visitors')}</div></div>
-        <div class="stat"><div class="v">${fmt(o.sessions)}</div><div class="k">${te('Sessions')}</div></div>`;
-      hs.textContent = o.pv ? human + '% ' + t('human') : t('no data yet');
-      hs.className = 'tag ' + (o.pv ? (human >= 90 ? 'good' : human >= 70 ? 'warn' : 'bad') : '');
-    }
-  } catch {
-    document.querySelectorAll('[id^="hs-"]').forEach((el) => { el.textContent = ''; });
+  for (const s of sites) {
+    const o = summaryById[s.site_id];
+    const st = document.getElementById('st-' + s.site_id);
+    const hs = document.getElementById('hs-' + s.site_id);
+    if (!st || !hs) continue;
+    if (!o) { hs.textContent = ''; continue; }
+    const human = o.pv ? (((o.clean_count + o.suspect_count) / o.pv) * 100).toFixed(0) : 0;
+    st.innerHTML = `
+      <div class="stat"><div class="v">${fmt(o.pv)}</div><div class="k">${te('Pageviews')}</div></div>
+      <div class="stat"${uvApprox ? ` title="${te('uv-approx')}"` : ''}><div class="v">${uvApprox ? '≈' : ''}${fmt(o.uv)}</div><div class="k">${te('Visitors')}</div></div>
+      <div class="stat"><div class="v">${fmt(o.sessions)}</div><div class="k">${te('Sessions')}</div></div>`;
+    hs.textContent = o.pv ? human + '% ' + t('human') : t('no data yet');
+    hs.className = 'tag ' + (o.pv ? (human >= 90 ? 'good' : human >= 70 ? 'warn' : 'bad') : '');
   }
+  renderFilterChips();
+  applyCardVisibility();
 }
 // remember the sites-overview period across refreshes (default: last 24h)
 (() => {
@@ -730,6 +974,7 @@ document.getElementById('cfClear').addEventListener('click', async () => {
 
 // language switcher: mount, apply static labels, and re-render dynamic content
 window.PVI18N.mountSelect(document.getElementById('lang'));
+window.PVTHEME.mountToggle(document.getElementById('themeBtn'));
 window.PVI18N.applyStatic();
 document.addEventListener('pvuv:lang', () => {
   window.PVI18N.applyStatic();

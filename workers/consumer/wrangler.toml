@@ -9,7 +9,7 @@
 name = "pvuv-consumer"
 main = "src/index.ts"
 compatibility_date = "2026-06-01"
-account_id = "PLACEHOLDER_ACCOUNT_ID"
+account_id = "1d6a0776f498b7c9655139c212cdd69b"
 
 [[queues.consumers]]
 queue = "pvuv-ingest"
@@ -26,7 +26,7 @@ dead_letter_queue = "pvuv-ingest-dlq"
 [[d1_databases]]
 binding = "DB"
 database_name = "pvuv-db"
-database_id = "PLACEHOLDER_D1_DATABASE_ID"
+database_id = "310ddc8d-68eb-4d3c-9a36-1d147450c2e4"
 
 # Per-site stores (docs/SCALING.md). One SQLite-backed Durable Object per site
 # that the owner has moved out of D1; unused (and free) until then.

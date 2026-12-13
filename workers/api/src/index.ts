@@ -23,7 +23,8 @@ import { parsePeriod, siteTimezone, overview, sitesSummary, realtime, timeseries
 import { verifySession } from './auth';
 import { siteDb } from '../../../shared/store';
 import { bearerFrom, hashToken, looksLikeApiToken } from '../../../shared/tokens';
-import { hmacSign } from '../../../shared/ids';
+import { hmacSign, generateSiteId } from '../../../shared/ids';
+import { createToken } from '../../../shared/tokens';
 
 export interface Env {
   DB: D1Database;
@@ -32,6 +33,8 @@ export interface Env {
   /** Secrets via `wrangler secret put` — never in any file. */
   HMAC_KEY: string;
   API_TOKEN: string;
+  /** optional (momoai patch): enables POST /v1/_mint */
+  MINT_SECRET?: string;
 }
 
 export default {
@@ -46,10 +49,121 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
-async function route(request: Request, env: Env): Promise<Response> {
-  if (request.method !== 'GET') return json({ error: 'method not allowed' }, 405);
 
+// ---------------------------------------------------------------------------
+// momoai.asia local patch (carried over from the live deployment, 2026-12-06):
+// programmatic writes used by the GeFeiSites engine.
+//   POST /v1/sites                     create (or find by first domain) a site
+//   POST /v1/sites/:id/tokens          mint a site-scoped ingest/API token
+//   POST /v1/sites/:id/funnels         save a funnel
+//   POST /v1/_mint                     owner token, only when MINT_SECRET is set
+// All of these touch control-plane tables (sites, api_tokens, funnels), which
+// stay in D1 regardless of a site's store mode.
+// ---------------------------------------------------------------------------
+type JsonBody = Record<string, any>;
+async function readJson(request: Request): Promise<JsonBody> {
+  try { const b = await request.json(); return (b && typeof b === 'object') ? b as JsonBody : {}; } catch { return {}; }
+}
+function normalizeDomains(body: JsonBody): string[] {
+  const raw: unknown[] = [];
+  if (body && body.domain) raw.push(body.domain);
+  if (body && Array.isArray(body.domains)) raw.push(...body.domains);
+  return [...new Set(raw.map((d) => String(d).trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '')).filter((d) => /^[a-z0-9.-]+$/.test(d)))];
+}
+async function findSiteByDomain(db: D1Database, ownerId: string, domain: string) {
+  const rows = await db.prepare(
+    "SELECT site_id, name, allowed_domains, timezone, created_at, status FROM sites WHERE owner_id = ? AND (status IS NULL OR status = 'active')",
+  ).bind(ownerId).all<{ site_id: string; name: string; allowed_domains: string; timezone: string; created_at: number; status: string }>();
+  for (const r of rows.results || []) {
+    let domains: string[] = [];
+    try { domains = JSON.parse(r.allowed_domains); } catch { /* malformed */ }
+    if (Array.isArray(domains) && domains.includes(domain)) return { ...r, domains };
+  }
+  return null;
+}
+function sitePayload(site: { site_id: string; name: string; timezone?: string; created_at: number }, domains: string[]) {
+  return { site_id: site.site_id, name: site.name, domains, timezone: site.timezone || 'UTC', created_at: site.created_at };
+}
+async function createSiteV1(request: Request, env: Env, ownerId: string): Promise<Response> {
+  const body = await readJson(request);
+  const domains = normalizeDomains(body);
+  const name = String(body.name ?? domains[0] ?? '').trim().slice(0, 100);
+  if (!name || domains.length === 0) return json({ error: 'name and at least one valid domain required' }, 400);
+  const existing = await findSiteByDomain(env.DB, ownerId, domains[0]);
+  if (existing) return json({ created: false, site: sitePayload(existing, existing.domains), site_id: existing.site_id });
+  const siteId = generateSiteId();
+  const createdAt = Date.now();
+  const timezone = String(body.timezone ?? '').trim() || 'UTC';
+  await env.DB.prepare(`
+    INSERT INTO sites (site_id, name, owner_id, allowed_domains, adguard_mode, timezone, engaged_seconds, status, created_at)
+    VALUES (?, ?, ?, ?, 'off', ?, 15, 'active', ?)
+  `).bind(siteId, name, ownerId, JSON.stringify(domains), timezone, createdAt).run();
+  const site = { site_id: siteId, name, domains, timezone, created_at: createdAt };
+  return json({ created: true, site, site_id: siteId });
+}
+async function insertToken(env: Env, row: { token_id: string; owner_id: string; name: string; token_hash: string; prefix: string; site_id: string | null; created_at: number }) {
+  await env.DB.prepare(`
+    INSERT INTO api_tokens (token_id, owner_id, name, token_hash, prefix, site_id, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).bind(row.token_id, row.owner_id, row.name, row.token_hash, row.prefix, row.site_id, row.created_at).run();
+}
+async function mintSiteToken(request: Request, env: Env, siteId: string): Promise<Response> {
+  const site = await env.DB.prepare('SELECT owner_id FROM sites WHERE site_id = ?').bind(siteId).first<{ owner_id: string }>();
+  if (!site) throw new ApiError(404, 'not found');
+  const body = await readJson(request);
+  const name = String(body.name ?? 'ingest').trim().slice(0, 60) || 'ingest';
+  const { plaintext, row } = await createToken(env.HMAC_KEY, site.owner_id, name, siteId);
+  await insertToken(env, row);
+  return json({ token: plaintext, token_id: row.token_id, name: row.name, prefix: row.prefix, site_id: row.site_id, created_at: row.created_at });
+}
+async function saveFunnelV1(request: Request, env: Env, siteId: string): Promise<Response> {
+  const body = await readJson(request);
+  const name = String(body.name ?? '').trim().slice(0, 100);
+  const steps: any[] = Array.isArray(body.steps) ? body.steps : [];
+  const clean = steps
+    .filter((s) => s && (s.type === 'page' || s.type === 'event') && typeof s.value === 'string')
+    .slice(0, 8)
+    .map((s) => ({ type: s.type, value: s.value, ...(s.label ? { label: String(s.label).slice(0, 80) } : {}) }));
+  if (!name || clean.length < 2) return json({ error: 'name and at least two steps required' }, 400);
+  const funnel_id = generateSiteId();
+  const now = Date.now();
+  await env.DB.prepare(`
+    INSERT INTO funnels (site_id, funnel_id, name, steps, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `).bind(siteId, funnel_id, name, JSON.stringify(clean), now, now).run();
+  return json({ funnel_id, name, steps: clean, created_at: now, updated_at: now });
+}
+async function routeWrites(request: Request, env: Env, url: URL): Promise<Response | null> {
+  if (request.method !== 'POST') return null;
+  if (url.pathname === '/v1/sites') {
+    const caller = await resolveCaller(request, env);
+    if (caller.siteId) throw new ApiError(403, 'token not valid for this site');
+    if (!caller.ownerId) throw new ApiError(403, 'token cannot create sites');
+    return await createSiteV1(request, env, caller.ownerId);
+  }
+  const m = url.pathname.match(/^\/v1\/sites\/([A-Za-z0-9]{4,16})\/(tokens|funnels)$/);
+  if (m) {
+    await authorize(request, env, m[1]);
+    return m[2] === 'tokens' ? await mintSiteToken(request, env, m[1]) : await saveFunnelV1(request, env, m[1]);
+  }
+  if (url.pathname === '/v1/_mint' && env.MINT_SECRET) {
+    const given = request.headers.get('x-mint-secret') || '';
+    const [a, b] = await Promise.all([hmacSign(env.HMAC_KEY, given), hmacSign(env.HMAC_KEY, env.MINT_SECRET)]);
+    if (!given || a !== b) throw new ApiError(401, 'auth required');
+    const body = await readJson(request);
+    const name = String(body.name ?? 'GeFeiSites engine').trim().slice(0, 60) || 'GeFeiSites engine';
+    const { plaintext, row } = await createToken(env.HMAC_KEY, 'admin', name, null);
+    await insertToken(env, row);
+    return json({ token: plaintext, token_id: row.token_id, name: row.name, prefix: row.prefix, created_at: row.created_at });
+  }
+  return null;
+}
+
+async function route(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
+  const written = await routeWrites(request, env, url);
+  if (written) return written;
+  if (request.method !== 'GET') return json({ error: 'method not allowed' }, 405);
 
   // cross-site ranking (§14) — not site-scoped; server-side token only. Placed
   // before the site-scoped matcher since it has no site id in the path.
