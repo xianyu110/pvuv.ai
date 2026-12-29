@@ -106,6 +106,13 @@
   .fchip.bad { background: #331414; color: var(--bad); }
   .fchip.warn { background: #33290f; color: var(--warn); }
   .fseg { margin-top: 18px; }
+  .fcompare { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--text-2); white-space: nowrap; }
+  .fsummary { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 12px 0 4px; font-size: 13px; }
+  .fsummary b { font-size: 18px; font-variant-numeric: tabular-nums; }
+  .fdelta-up { color: var(--good, #34d399); } .fdelta-down { color: var(--bad); }
+  .fprev { position: absolute; left: 0; top: 0; bottom: 0; border-right: 2px solid rgba(148,163,184,.7); pointer-events: none; }
+  .fstat .fstep-conv { display: block; font-size: 11.5px; color: var(--muted); }
+  .fseg .scroll { overflow-x: auto; }
   .fseg .worst { color: var(--warn); }
   .fseg td.conv { font-weight: 600; }
   /* first-run */
@@ -257,11 +264,15 @@
       <select id="funnelSeg" aria-label="Break down by">
         <option value="" data-i18n="No breakdown">No breakdown</option>
         <option value="source" data-i18n="By source">By source</option>
+        <option value="ft_source" data-i18n="By first-touch source">By first-touch source</option>
+        <option value="channel" data-i18n="By channel">By channel</option>
+        <option value="market" data-i18n="By market (CN vs overseas)">By market (CN vs overseas)</option>
         <option value="country" data-i18n="By country">By country</option>
         <option value="device" data-i18n="By device">By device</option>
         <option value="browser" data-i18n="By browser">By browser</option>
         <option value="os" data-i18n="By OS">By OS</option>
       </select>
+      <label class="fcompare"><input type="checkbox" id="funnelCompare"> <span data-i18n="Compare previous period">Compare previous period</span></label>
       <button id="funnelAdd" class="btn" data-i18n="+ step">+ step</button>
       <button id="funnelRun" class="btn primary" data-i18n="Run">Run</button>
     </div>
@@ -1765,7 +1776,7 @@ function renderFunnelSteps() {
   el.innerHTML = funnelSteps.map((s, i) => `<div class="fstep" data-i="${i}">
       <span class="fnum">${i + 1}</span>
       <select class="ftype"><option value="page"${s.type === 'page' ? ' selected' : ''}>${te('Page path')}</option><option value="event"${s.type === 'event' ? ' selected' : ''}>${te('Event')}</option></select>
-      <input class="fval" value="${esc(s.value)}" placeholder="${s.type === 'page' ? '/pricing' : 'signup'}" aria-label="Step ${i + 1} value">
+      <input class="fval" value="${esc(s.value)}" placeholder="${s.type === 'page' ? '/pricing · */pricing' : 'signup'}" aria-label="Step ${i + 1} value">
       ${funnelSteps.length > 2 ? `<button class="fx" title="${esc(t('Remove step'))}">×</button>` : ''}
     </div>`).join('');
   el.querySelectorAll('.fstep').forEach((row) => {
@@ -1824,7 +1835,8 @@ async function runFunnel() {
   out.innerHTML = `<p class="loading" style="margin-top:10px">${te('loading…')}</p>`;
   let d;
   try {
-    d = await get('funnel', `&steps=${encodeURIComponent(JSON.stringify(valid))}${seg ? `&breakdown=${seg}` : ''}`);
+    const cmp = document.getElementById('funnelCompare').checked;
+    d = await get('funnel', `&steps=${encodeURIComponent(JSON.stringify(valid))}${seg ? `&breakdown=${seg}` : ''}${cmp ? '&compare=1' : ''}`);
   } catch { out.innerHTML = `<p class="muted">${te('funnel failed')}</p>`; return; }
   renderFunnel(d, valid);
 }
@@ -1847,24 +1859,53 @@ function funnelDropRow(step, i, reached) {
   return `<div class="fdrop">${bits.join(' ')}</div>`;
 }
 
-const funnelStepLabel = (s) => `${s.type === 'page' ? t('Page') : t('Event')} ${s.value}`;
+const funnelStepLabel = (s) => s.label ? s.label : `${s.type === 'page' ? t('Page') : t('Event')} ${s.value}`;
 
 function renderFunnel(d, valid) {
   const out = document.getElementById('funnelResult');
   const steps = d.steps || [];
   const top = steps[0] ? steps[0].visitors : 0;
-  let html = '<div style="margin-top:10px">';
+  const prev = d.previous || null;
+  const pct = (x) => `${(x * 100).toFixed(1)}%`;
+  const delta = (now, before, points) => {
+    if (before == null) return '';
+    const diff = points ? (now - before) * 100 : (before ? (now - before) / before * 100 : null);
+    if (diff == null || !isFinite(diff)) return '';
+    const cls = diff > 0.05 ? 'fdelta-up' : diff < -0.05 ? 'fdelta-down' : 'muted';
+    return ` <span class="${cls}">${diff > 0 ? '+' : ''}${diff.toFixed(1)}${points ? ' pp' : '%'}</span>`;
+  };
+  const overall = d.overall_conversion != null ? d.overall_conversion : (top ? (steps[steps.length - 1].visitors || 0) / top : 0);
+  const last = steps.length ? (steps[steps.length - 1].visitors || 0) : 0;
+  let worstIdx = -1, worstDrop = -1;
+  steps.forEach((s, i) => { if (i < steps.length - 1 && (s.dropped || 0) > worstDrop) { worstDrop = s.dropped || 0; worstIdx = i; } });
+  let html = `<div class="fsummary">`
+    + `<span>${te('Entered')} <b>${fmt(top)}</b>${prev ? delta(top, prev.steps[0] ? prev.steps[0].visitors : 0, false) : ''}</span>`
+    + `<span>${te('Completed')} <b>${fmt(last)}</b>${prev ? delta(last, prev.steps[prev.steps.length - 1] ? prev.steps[prev.steps.length - 1].visitors : 0, false) : ''}</span>`
+    + `<span>${te('Overall conversion')} <b>${pct(overall)}</b>${prev ? delta(overall, prev.overall_conversion || 0, true) : ''}</span>`
+    + (worstIdx >= 0 && worstDrop > 0 ? `<span class="muted">${te('Biggest drop')}: ${worstIdx + 1}→${worstIdx + 2} <span class="fnum-drop">−${fmt(worstDrop)}</span></span>` : '')
+    + (prev ? `<span class="muted">${te('vs previous period of the same length')}</span>` : '')
+    + `</div>`;
+  html += '<div style="margin-top:6px">';
+  const prevTop = prev && prev.steps[0] ? prev.steps[0].visitors : 0;
   steps.forEach((s, i) => {
     const v = s.visitors || 0;
     const pctTop = top ? (v / top * 100) : 0;
     const gap = s.median_gap_ms != null ? ` <span class="muted">· ${te('after')} ${dur(s.median_gap_ms)}</span>` : '';
-    html += `<div class="frow"><div class="fbar-wrap"><div class="fbar" style="width:${Math.max(pctTop, 1).toFixed(1)}%"></div>`
+    const pv = prev && prev.steps[i] ? prev.steps[i].visitors || 0 : null;
+    const prevMark = pv != null && prevTop ? `<div class="fprev" style="width:${Math.min(pv / prevTop * 100, 100).toFixed(1)}%" title="${esc(t('previous period'))}"></div>` : '';
+    const fromPrev = i > 0 ? (s.conversion_from_prev != null ? s.conversion_from_prev : ((steps[i - 1].visitors || 0) ? v / steps[i - 1].visitors : 0)) : null;
+    html += `<div class="frow"><div class="fbar-wrap"><div class="fbar" style="width:${Math.max(pctTop, 1).toFixed(1)}%"></div>${prevMark}`
       + `<span class="flabel">${i + 1}. ${esc(funnelStepLabel(s))}${gap}</span></div>`
-      + `<div class="fstat"><b>${fmt(v)}</b> <span class="muted">${pctTop.toFixed(0)}%</span></div></div>`;
+      + `<div class="fstat"><b>${fmt(v)}</b> <span class="muted">${pctTop.toFixed(0)}%</span>`
+      + (fromPrev != null ? `<span class="fstep-conv">${pct(fromPrev)} ${te('from previous step')}</span>` : '')
+      + (pv != null ? `<span class="fstep-conv">${te('prev.')} ${fmt(pv)}${delta(v, pv, false)}</span>` : '')
+      + `</div></div>`;
     if (i < steps.length - 1 && s.dropped > 0) html += funnelDropRow(s, i, v);
   });
   html += '</div>';
+  html += `<p class="fhint">${te('Page steps accept * as a wildcard; */pricing matches /pricing and every locale prefix such as /zh/pricing.')}</p>`;
   if (d.breakdown) html += funnelSegTable(d.breakdown, steps);
+  if (d.attribution && d.attribution.length) html += funnelAttributionTable(d.attribution, prev ? prev.attribution : null);
   if (funnelSuggested) html += `<p class="fhint">${te('Suggested from your homepage and first goal — edit the steps freely; your edits are remembered.')}</p>`;
   funnelSuggested = false;
   out.innerHTML = html;
@@ -1881,7 +1922,7 @@ function funnelSegTable(bd, steps) {
   const N = steps.length;
   // fold platform variants the same way the sources panel does, or the table
   // shows two rows both labelled "Google"
-  if (bd.dim === 'source') {
+  if (bd.dim === 'source' || bd.dim === 'ft_source') {
     const merged = new Map();
     for (const r of rows) {
       const key = canonicalSource(r.key) || r.key;
@@ -1894,12 +1935,12 @@ function funnelSegTable(bd, steps) {
   }
   const enough = rows.filter((r) => r.counts[0] >= 20);
   const worst = enough.length ? enough.reduce((a, b) => (b.conv < a.conv ? b : a)) : null;
-  const label = { source: 'Source', country: 'Country', device: 'Device', browser: 'Browser', os: 'OS' }[bd.dim] || bd.dim;
+  const label = { source: 'Source', ft_source: 'First-touch source', channel: 'Channel', market: 'Market (CN vs overseas)', country: 'Country', device: 'Device', browser: 'Browser', os: 'OS' }[bd.dim] || bd.dim;
   const body = rows.map((r) => {
     let bi = 0, bl = -1;
     for (let i = 0; i < N - 1; i++) { const lost = r.counts[i] - r.counts[i + 1]; if (lost > bl) { bl = lost; bi = i; } }
     const isWorst = worst && r.key === worst.key;
-    const name = bd.dim === 'source' ? sourceLabel(r.key) : r.key;
+    const name = bd.dim === 'source' || bd.dim === 'ft_source' ? sourceLabel(r.key) : bd.dim === 'market' ? t(r.key === 'CN' ? 'Mainland China' : r.key === 'overseas' ? 'Overseas' : r.key) : r.key;
     return `<tr${isWorst ? ' class="worst"' : ''}>
       <td class="lead"><span class="lead-in"><span class="txt" title="${esc(r.key)}">${esc(name)}</span></span></td>
       <td class="num">${fmt(r.counts[0])}</td>
@@ -1912,6 +1953,29 @@ function funnelSegTable(bd, steps) {
     <table><tr><th>${te(label)}</th><th class="num">${te('Entered')}</th><th class="num">${te('Converted')}</th><th class="num">${te('Rate')}</th><th>${te('Biggest loss')}</th></tr>
     ${body}</table>
     ${worst ? `<p class="fhint">${te('Worst converting segment with enough volume is highlighted.')}</p>` : ''}</div>`;
+}
+
+/** First-touch attribution: conversions and revenue of the visitors who
+ *  completed the funnel, grouped by the source that first brought them. */
+function funnelAttributionTable(rows, prevRows) {
+  rows = rows.filter((r) => r.entered > 0);
+  if (!rows.length) return '';
+  const prevMap = new Map((prevRows || []).map((r) => [r.key, r]));
+  const hasRevenue = rows.some((r) => r.revenue_usd || r.revenue);
+  const body = rows.map((r) => {
+    const p = prevMap.get(r.key);
+    return `<tr>
+      <td class="lead"><span class="lead-in"><span class="txt" title="${esc(r.key)}">${esc(sourceLabel(r.key))}</span></span></td>
+      <td class="num">${fmt(r.entered)}</td>
+      <td class="num">${fmt(r.converted)}${p ? ` <span class="muted">(${te('prev.')} ${fmt(p.converted)})</span>` : ''}</td>
+      <td class="num conv">${(r.conv * 100).toFixed(1)}%</td>
+      ${hasRevenue ? `<td class="num">${r.revenue_usd ? money(r.revenue_usd) : (r.revenue ? fmt(r.revenue) : '–')}</td>` : ''}
+    </tr>`;
+  }).join('');
+  return `<div class="fseg"><h3>${te('First-touch attribution')}</h3><div class="scroll">
+    <table><tr><th>${te('First-touch source')}</th><th class="num">${te('Entered')}</th><th class="num">${te('Converted')}</th><th class="num">${te('Rate')}</th>${hasRevenue ? `<th class="num">${te('Revenue')}</th>` : ''}</tr>
+    ${body}</table></div>
+    <p class="fhint">${te('Grouped by the source that first brought each visitor. Revenue sums the revenue recorded on events of visitors who completed the funnel.')}</p></div>`;
 }
 
 /** The people behind a drop number — one click from here to their full trail. */
@@ -1944,6 +2008,7 @@ document.getElementById('funnelSave').addEventListener('click', saveFunnelServer
 document.getElementById('funnelDel').addEventListener('click', deleteFunnelServer);
 document.getElementById('funnelPick').addEventListener('change', (e) => applyFunnel(e.target.value || null));
 document.getElementById('funnelSeg').addEventListener('change', runFunnel);
+document.getElementById('funnelCompare').addEventListener('change', runFunnel);
 
 // ── Core Web Vitals: p75 + Google rating per metric, slowest pages by LCP.
 // Hidden until the SDK has reported at least one measured load (clean traffic

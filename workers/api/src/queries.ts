@@ -1326,7 +1326,7 @@ export async function anomalies(db: D1Database, siteId: string, limit = 40) {
 // computed entirely in SQL (per-visitor step mins, then monotonic counts).
 // ---------------------------------------------------------------------------
 
-export interface FunnelStep { type: 'page' | 'event'; value: string }
+export interface FunnelStep { type: 'page' | 'event'; value: string; label?: string }
 
 /** Event columns the funnel CTE needs: step matching, the behaviour deltas that
  *  explain a drop, and the dimensions a segment breakdown can group by. */
@@ -1334,6 +1334,9 @@ const FUNNEL_EV_COLS = [
   'visitor_id', 'ts', 'event', 'path', 'duration_ms', 'scroll_depth',
   'err_count', 'rage_count', 'dead_count',
   'country', 'device_type', 'browser', 'os', 'utm_source', 'ref_domain',
+  // first-touch attribution + revenue (conversion funnel attribution) and the
+  // session id (channel breakdown joins sessions.channel)
+  'session_id', 'ft_source', 'ft_referrer', 'revenue', 'revenue_usd', 'currency',
 ].join(', ');
 
 /** Segment dimensions a funnel can be broken down by (all live on the event
@@ -1344,16 +1347,47 @@ const FUNNEL_SEG: Record<string, string> = {
   device: "COALESCE(device_type, '(unknown)')",
   browser: "COALESCE(browser, '(unknown)')",
   os: "COALESCE(os, '(unknown)')",
+  // first-touch acquisition source: utm_source of the visitor's first visit,
+  // else the host of that visit's referrer, else this event's own source.
+  ft_source: "COALESCE(NULLIF(ft_source, ''), " + refHostSql('ft_referrer') + ", NULLIF(utm_source, ''), ref_domain, '(direct)')",
+  // mainland China vs. everywhere else; unknown country kept apart
+  market: "CASE WHEN UPPER(COALESCE(country, '')) = 'CN' THEN 'CN' WHEN country IS NULL OR country = '' THEN '(unknown)' ELSE 'overseas' END",
+  // GA4-style default channel group of the session (sessions.channel, 0016)
+  channel: "COALESCE(NULLIF(channel, ''), '(unknown)')",
 };
 export const FUNNEL_BREAKDOWNS = Object.keys(FUNNEL_SEG);
+
+/** Host of a stored referrer URL ('https://www.google.com/x' → 'google.com'), lowercase, www. stripped. */
+function refHostSql(col: string): string {
+  const rest = `(CASE WHEN instr(${col}, '://') > 0 THEN substr(${col}, instr(${col}, '://') + 3) ELSE ${col} END)`;
+  const host = `(CASE WHEN instr(${rest}, '/') > 0 THEN substr(${rest}, 1, instr(${rest}, '/') - 1) ELSE ${rest} END)`;
+  return `NULLIF(CASE WHEN lower(${host}) LIKE 'www.%' THEN substr(lower(${host}), 5) ELSE lower(${host}) END, '')`;
+}
 
 /** Earliest-by-ts value of `expr` within a GROUP BY visitor (zero-padded ts
  *  prefix makes the lexical MIN the chronological first, then it is sliced off). */
 const firstBy = (expr: string, cond?: string) =>
   `SUBSTR(MIN(${cond ? `CASE WHEN ${cond} THEN ` : ''}printf('%020d', ts) || ${expr}${cond ? ' END' : ''}), 21)`;
 
-/** SQL that matches one funnel step (one bind: the step value). */
-const stepMatch = (s: FunnelStep) => (s.type === 'page' ? "event = 'pageview' AND path = ?" : 'event = ?');
+/**
+ * SQL that matches one funnel step, plus its binds.
+ * Page steps are exact paths, unless the value contains `*`, which is a
+ * wildcard for any run of characters (GLOB): `/zh/*` matches every Chinese
+ * page. A pattern starting with a star and a slash also matches the
+ * un-prefixed path, so star + `/pricing` matches `/pricing`, `/zh/pricing`
+ * and `/zh-Hant/pricing` — locale-prefixed sites otherwise need one funnel
+ * per language. GLOB is case-sensitive, like the exact `path = ?` match.
+ */
+function stepMatch(s: FunnelStep): { sql: string; binds: string[] } {
+  if (s.type !== 'page') return { sql: 'event = ?', binds: [s.value] };
+  const v = s.value;
+  if (!v.includes('*')) return { sql: "event = 'pageview' AND path = ?", binds: [v] };
+  const glob = v.replace(/\[/g, '[[]');
+  if (v.startsWith('*/') && v.length > 2) {
+    return { sql: "event = 'pageview' AND (path = ? OR path GLOB ?)", binds: [v.slice(1), glob] };
+  }
+  return { sql: "event = 'pageview' AND path GLOB ?", binds: [glob] };
+}
 
 /** "Reached step k" — every step up to k matched, in non-decreasing time. */
 function reachedSQL(k: number): string {
@@ -1377,21 +1411,39 @@ function funnelCte(
   filters: Filter[], segDim?: string,
 ): { sql: string; binds: unknown[] } {
   const ef = evFilter(filters);
-  const where = ef.sql ? `verdict NOT IN ('bot','crawler') AND ${ef.sql}` : "verdict NOT IN ('bot','crawler')";
-  const u = unionOver(tables, FUNNEL_EV_COLS, siteId, period.startTs, period.endTs, where, ef.binds);
+  // events of the period, plus the channel of the session each event belongs
+  // to (primary-key lookup on sessions, so no scan of the sessions table)
+  const evCols = FUNNEL_EV_COLS.split(', ').map((c) => `e.${c}`).join(', ');
+  const qualify = (sql: string) => sql.replace(
+    /(^|[\s(])(country|device_type|browser|os|region|city|path|utm_source|ref_domain|utm_medium|utm_campaign|utm_term|utm_content|ft_source|ft_medium|ft_campaign)(?=\s)/g,
+    '$1e.$2',
+  );
+  const evWhere = ef.sql
+    ? `e.verdict NOT IN ('bot','crawler') AND ${qualify(ef.sql)}`
+    : "e.verdict NOT IN ('bot','crawler')";
+  const u = {
+    sql: tables.map((t) => `SELECT ${evCols}, ss.channel AS channel FROM ${t} e LEFT JOIN sessions ss ON ss.site_id = e.site_id AND ss.session_id = e.session_id WHERE e.site_id = ? AND e.ts >= ? AND e.ts < ? AND ${evWhere}`).join(' UNION ALL '),
+    binds: tables.flatMap(() => [siteId, period.startTs, period.endTs, ...ef.binds] as unknown[]),
+  };
 
   const binds: unknown[] = [...u.binds];
   const cols: string[] = [];
   steps.forEach((s, i) => {
     const m = stepMatch(s);
-    binds.push(s.value);
-    cols.push(`MIN(CASE WHEN ${m} THEN ts END) AS t${i}`);
-    binds.push(s.value);
-    cols.push(`${firstBy("COALESCE(path,'')", m)} AS p${i}`);
+    binds.push(...m.binds);
+    cols.push(`MIN(CASE WHEN ${m.sql} THEN ts END) AS t${i}`);
+    binds.push(...m.binds);
+    cols.push(`${firstBy("COALESCE(path,'')", m.sql)} AS p${i}`);
   });
+  // revenue carried by the visitor's events in the period (goal revenue props)
+  cols.push(`SUM(COALESCE(revenue_usd, CASE WHEN currency IS NULL OR UPPER(currency) = 'USD' THEN revenue END, 0)) AS v_rev_usd`);
+  cols.push(`SUM(COALESCE(revenue, 0)) AS v_rev`);
+  cols.push(`MAX(CASE WHEN revenue IS NOT NULL THEN UPPER(COALESCE(currency, 'USD')) END) AS v_cur`);
   cols.push(`${firstBy("COALESCE(country,'')")} AS v_country`);
   cols.push(`${firstBy("COALESCE(device_type,'')")} AS v_device`);
   if (segDim) cols.push(`${firstBy(FUNNEL_SEG[segDim])} AS seg`);
+  // first-touch source of the visitor, for attribution of conversions + revenue
+  cols.push(`${firstBy(FUNNEL_SEG.ft_source)} AS v_ft`);
 
   const ladder = steps.map((_, i) => i).reverse()
     .map((k) => `WHEN ${reachedSQL(k)} THEN ${k}`).join(' ');
@@ -1436,6 +1488,29 @@ export interface FunnelFriction {
  */
 export async function funnel(
   db: D1Database, siteId: string, period: Period, steps: FunnelStep[],
+  filters: Filter[] = [], opts: { breakdown?: string | null; compare?: boolean } = {},
+) {
+  const cur = await funnelOnce(db, siteId, period, steps, filters, opts);
+  if (!opts.compare) return cur;
+  // previous period of the same length, ending where this one starts
+  const len = period.endTs - period.startTs;
+  const prevPeriod: Period = { ...period, startTs: period.startTs - len, endTs: period.startTs };
+  const prev = await funnelOnce(db, siteId, prevPeriod, steps, filters, opts);
+  return {
+    ...cur,
+    previous: {
+      start_ts: prevPeriod.startTs,
+      end_ts: prevPeriod.endTs,
+      steps: prev.steps.map((s) => ({ visitors: s.visitors, dropped: s.dropped })),
+      overall_conversion: prev.overall_conversion,
+      breakdown: prev.breakdown,
+      attribution: prev.attribution,
+    },
+  };
+}
+
+async function funnelOnce(
+  db: D1Database, siteId: string, period: Period, steps: FunnelStep[],
   filters: Filter[] = [], opts: { breakdown?: string | null } = {},
 ) {
   const clean = steps
@@ -1445,8 +1520,12 @@ export async function funnel(
   const segDim = opts.breakdown && FUNNEL_SEG[opts.breakdown] ? opts.breakdown : null;
 
   const empty = {
-    steps: clean.map((s) => ({ ...s, visitors: 0, dropped: 0, median_gap_ms: null, friction: null })),
-    breakdown: null, clean_only: true,
+    steps: clean.map((s) => ({
+      ...s, visitors: 0, dropped: 0, median_gap_ms: null, friction: null,
+      conversion_from_start: 0, conversion_from_prev: null as number | null, drop_rate: null as number | null,
+    })),
+    overall_conversion: 0,
+    breakdown: null, attribution: [] as FunnelAttributionRow[], clean_only: true,
   };
   const tables = await eventTables(db, period.startTs, period.endTs);
   if (tables.length === 0) return empty;
@@ -1458,23 +1537,25 @@ export async function funnel(
   // NTILE(2) splits each step's gaps in half; the max of the lower half is the
   // median (same trick vitals() uses for p75, and it needs no window funcs D1
   // lacks).
-  const cnt = clean.map((_, i) => `SELECT ${i} AS i, SUM(last_step >= ${i}) AS c FROM reach`).join(' UNION ALL ');
-  const gaps = clean.slice(1).map((_, k) => {
+  // One result row with one column per step, instead of one UNION ALL term per
+  // step: D1 caps compound SELECTs at 5 terms, so the old per-step UNION ALL
+  // failed ("too many terms in compound SELECT") from 6 steps on — a 7-step
+  // conversion funnel could not run at all. The median keeps the old
+  // definition (NTILE(2): max of the lower half = element ceil(n/2)).
+  const cols1 = clean.map((_, i) => `COALESCE(SUM(last_step >= ${i}), 0) AS c${i}`);
+  clean.slice(1).forEach((_, k) => {
     const i = k + 1;
-    return `SELECT ${i} AS i, t${i} - t${i - 1} AS gp FROM reach WHERE last_step >= ${i}`;
-  }).join(' UNION ALL ');
-  const ladderRows = await db.prepare(`${cte.sql},
-    cnt AS (${cnt}),
-    g AS (${gaps}),
-    gm AS (SELECT i, MAX(CASE WHEN q <= 1 THEN gp END) AS med
-           FROM (SELECT i, gp, NTILE(2) OVER (PARTITION BY i ORDER BY gp) AS q FROM g)
-           GROUP BY i)
-    SELECT cnt.i AS i, cnt.c AS c, gm.med AS med FROM cnt LEFT JOIN gm ON gm.i = cnt.i ORDER BY cnt.i
-  `).bind(...cte.binds).all<{ i: number; c: number; med: number | null }>();
+    cols1.push(`(SELECT MAX(gp) FROM (
+        SELECT t${i} - t${i - 1} AS gp FROM reach WHERE last_step >= ${i} ORDER BY gp
+        LIMIT (SELECT (COUNT(*) + 1) / 2 FROM reach WHERE last_step >= ${i})
+      )) AS m${i}`);
+  });
+  const ladderRow = await db.prepare(`${cte.sql}
+    SELECT ${cols1.join(', ')} FROM reach
+  `).bind(...cte.binds).first<Record<string, number | null>>();
 
-  const counts = new Array(N).fill(0);
-  const gapMs: Array<number | null> = new Array(N).fill(null);
-  for (const r of ladderRows.results) { counts[r.i] = r.c ?? 0; gapMs[r.i] = r.med ?? null; }
+  const counts = clean.map((_, i) => Number(ladderRow?.[`c${i}`] ?? 0));
+  const gapMs: Array<number | null> = clean.map((_, i) => (i === 0 ? null : ladderRow?.[`m${i}`] ?? null));
 
   // ── friction: for the visitors who stopped at step i, aggregate their
   // behaviour on THAT step's page from the step's timestamp onward. The
@@ -1518,8 +1599,13 @@ export async function funnel(
 
   const stepsOut = clean.map((s, i) => ({
     type: s.type, value: s.value,
+    ...(s.label ? { label: s.label } : {}),
     visitors: counts[i],
     dropped: i < N - 1 ? Math.max(counts[i] - counts[i + 1], 0) : 0,
+    // share of step-1 visitors still here / share of the previous step's visitors who continued
+    conversion_from_start: counts[0] ? counts[i] / counts[0] : 0,
+    conversion_from_prev: i === 0 ? null : (counts[i - 1] ? counts[i] / counts[i - 1] : 0),
+    drop_rate: i < N - 1 ? (counts[i] ? Math.max(counts[i] - counts[i + 1], 0) / counts[i] : 0) : null,
     median_gap_ms: gapMs[i],
     // friction belongs to the people who LEFT here, so the final step (which
     // nobody can drop out of) never carries one
@@ -1544,7 +1630,42 @@ export async function funnel(
     };
   }
 
-  return { steps: stepsOut, breakdown, clean_only: true };
+  // ── first-touch attribution: who entered, who converted (reached the last
+  // step), and the revenue carried by the converters, per first-touch source.
+  // Same per-visitor CTE, so it is one more aggregate over rows already read.
+  let attribution: FunnelAttributionRow[] = [];
+  try {
+    const at = await db.prepare(`${cte.sql}
+      SELECT COALESCE(NULLIF(v_ft, ''), '(direct)') AS key,
+             SUM(last_step >= 0) AS entered,
+             SUM(last_step >= ${N - 1}) AS converted,
+             SUM(CASE WHEN last_step >= ${N - 1} THEN v_rev_usd ELSE 0 END) AS revenue_usd,
+             SUM(CASE WHEN last_step >= ${N - 1} THEN v_rev ELSE 0 END) AS revenue
+      FROM reach GROUP BY key ORDER BY converted DESC, entered DESC LIMIT 20
+    `).bind(...cte.binds).all<Record<string, string | number>>();
+    attribution = at.results.map((r) => {
+      const entered = Number(r.entered ?? 0);
+      const converted = Number(r.converted ?? 0);
+      return {
+        key: String(r.key), entered, converted,
+        conv: entered ? converted / entered : 0,
+        revenue_usd: Math.round(Number(r.revenue_usd ?? 0) * 100) / 100,
+        revenue: Math.round(Number(r.revenue ?? 0) * 100) / 100,
+      };
+    });
+  } catch (err) {
+    console.error('funnel attribution unavailable', err);
+  }
+
+  return {
+    steps: stepsOut,
+    overall_conversion: counts[0] ? counts[N - 1] / counts[0] : 0,
+    breakdown, attribution, clean_only: true,
+  };
+}
+
+export interface FunnelAttributionRow {
+  key: string; entered: number; converted: number; conv: number; revenue_usd: number; revenue: number;
 }
 
 /**

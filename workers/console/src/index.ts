@@ -829,7 +829,7 @@ async function api(request: Request, env: Env, url: URL): Promise<Response> {
         return json(await funnelDropoff(db, siteId, period, fsteps, parseInt(q.get('step') ?? '0', 10), filters,
           parseInt(q.get('limit') ?? '50', 10)));
       }
-      return json(await funnel(db, siteId, period, fsteps, filters, { breakdown: q.get('breakdown') }));
+      return json(await funnel(db, siteId, period, fsteps, filters, { breakdown: q.get('breakdown'), compare: q.get('compare') === '1' || q.get('compare') === 'previous' }));
     }
     if (resource === 'traffic') {
       return json(await traffic(db, siteId, period, {
@@ -1026,7 +1026,7 @@ function parseFunnelSteps(raw: string | null): FunnelStep[] {
     return arr
       .filter((s) => s && (s.type === 'page' || s.type === 'event') && typeof s.value === 'string')
       .slice(0, 8)
-      .map((s) => ({ type: s.type, value: s.value }));
+      .map((s) => ({ type: s.type, value: s.value, ...(typeof s.label === 'string' && s.label ? { label: s.label.slice(0, 80) } : {}) }));
   } catch { return []; }
 }
 

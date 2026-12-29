@@ -251,7 +251,7 @@
       'Share link': '分享链接', 'Source': '来源', 'All': '全部', 'Click a row to filter the dashboard by it.': '点击任意一行即可按它筛选整个仪表盘。',
       'Shadow mode': '影子模式',
       // funnel v2
-      'No breakdown': '不分段', 'By source': '按来源', 'By country': '按国家/地区', 'By device': '按设备', 'By browser': '按浏览器', 'By OS': '按操作系统',
+      'No breakdown': '不分段', 'By source': '按来源', 'By first-touch source': '按首次来源', 'By channel': '按渠道', 'By market (CN vs overseas)': '按市场（中国大陆 vs 海外）', 'Market (CN vs overseas)': '市场（中国大陆 vs 海外）', 'Compare previous period': '对比上一周期', 'Entered': '进入', 'Completed': '完成', 'Overall conversion': '整体转化率', 'Biggest drop': '最大流失', 'vs previous period of the same length': '对比上一同等长度周期', 'from previous step': '来自上一步', 'prev.': '上期', 'previous period': '上一周期', 'First-touch attribution': '首次来源归因', 'First-touch source': '首次来源', 'Mainland China': '中国大陆', 'Overseas': '海外', 'Page steps accept * as a wildcard; */pricing matches /pricing and every locale prefix such as /zh/pricing.': '页面步骤支持用 * 作为通配符；*/pricing 可匹配 /pricing 以及 /zh/pricing 等所有语言前缀。', 'Grouped by the source that first brought each visitor. Revenue sums the revenue recorded on events of visitors who completed the funnel.': '按每位访客最初的来源分组。收入为完成漏斗的访客在事件中记录的收入之和。', 'By country': '按国家/地区', 'By device': '按设备', 'By browser': '按浏览器', 'By OS': '按操作系统',
       'Clean traffic only — bots and crawlers never enter a funnel. Each drop shows what the people who left were doing on that step.': '仅统计干净流量——机器人与爬虫不会进入漏斗。每一处流失都会显示离开的人在那一步上做了什么。',
       'Funnel name': '漏斗名称', 'Delete': '删除', 'Showing the 100 most recent.': '仅显示最近 100 位。', 'Save funnel': '保存漏斗', 'Unsaved funnel': '未保存的漏斗', 'Delete this funnel?': '确定删除这个漏斗?',
       'Page path': '页面路径', 'Remove step': '删除此步', 'Funnel': '漏斗', 'Page': '页面',
