@@ -531,7 +531,7 @@ export async function realtime(db: D1Database, siteId: string, now: number, wind
   // The clean-only predicate is pushed into the partition scan (every figure on
   // this endpoint is clean-bucket), so bot rows are dropped by the index walk
   // rather than carried into the aggregate.
-  const u = unionOver(tables, 'event, visitor_id, ts', siteId, startTs, now + 1, "verdict NOT IN ('bot','crawler')");
+  const u = unionOver(tables, 'event, visitor_id, ts, verdict, browser, os, screen_w, screen_h, lang, had_interaction, had_pointer, path', siteId, startTs, now + 1, "verdict NOT IN ('bot','crawler')");
 
   // ONE statement, ONE scan. The totals and the sparkline used to be two
   // queries over the same 30-minute window — the same rows read twice, two
@@ -542,7 +542,23 @@ export async function realtime(db: D1Database, siteId: string, now: number, wind
   const rows = await db.prepare(`
     WITH ev AS MATERIALIZED (${u.sql})
     SELECT -1 AS m,
-           COUNT(DISTINCT visitor_id) AS n,
+           (SELECT COUNT(*) FROM (
+              SELECT visitor_id
+                FROM ev
+               GROUP BY visitor_id
+              HAVING MAX(CASE WHEN verdict = 'clean' THEN 1 ELSE 0 END) = 1
+                 AND NOT (
+                   MAX(browser) = 'Chrome'
+                   AND MAX(os) = 'Linux'
+                   AND MAX(screen_w) = 1920
+                   AND MAX(screen_h) = 1080
+                   AND MAX(lang) = 'en-US'
+                   AND MAX(COALESCE(had_interaction, 0)) = 0
+                   AND MAX(COALESCE(had_pointer, 0)) = 0
+                   AND COUNT(DISTINCT path) <= 1
+                   AND SUM(CASE WHEN event = 'pageview' THEN 1 ELSE 0 END) <= 1
+                 )
+           )) AS n,
            COALESCE(SUM(event = 'pageview'), 0) AS pv
       FROM ev
     UNION ALL
@@ -585,10 +601,26 @@ async function onlineInDb(db: D1Database, siteIds: string[] | null, startTs: num
   for (const ids of chunks) {
     if (ids && ids.length === 0) continue;
     const where = ids ? `site_id IN (${ids.map(() => '?').join(',')}) AND ` : '';
-    const parts = tables.map((t) => `SELECT site_id, visitor_id FROM ${t} WHERE ${where}ts >= ? AND ts < ? AND verdict NOT IN ('bot','crawler')`);
+    const parts = tables.map((t) => `SELECT site_id, visitor_id, verdict, browser, os, screen_w, screen_h, lang, had_interaction, had_pointer, path, event FROM ${t} WHERE ${where}ts >= ? AND ts < ?`);
     const binds = tables.flatMap(() => [...(ids ?? []), startTs, endTs]);
     const res = await db.prepare(
-      `SELECT site_id, COUNT(DISTINCT visitor_id) AS n FROM (${parts.join(' UNION ALL ')}) GROUP BY site_id`,
+      `SELECT site_id, COUNT(*) AS n FROM (
+         SELECT site_id, visitor_id
+           FROM (${parts.join(' UNION ALL ')})
+          GROUP BY site_id, visitor_id
+         HAVING MAX(CASE WHEN verdict = 'clean' THEN 1 ELSE 0 END) = 1
+            AND NOT (
+              MAX(browser) = 'Chrome'
+              AND MAX(os) = 'Linux'
+              AND MAX(screen_w) = 1920
+              AND MAX(screen_h) = 1080
+              AND MAX(lang) = 'en-US'
+              AND MAX(COALESCE(had_interaction, 0)) = 0
+              AND MAX(COALESCE(had_pointer, 0)) = 0
+              AND COUNT(DISTINCT path) <= 1
+              AND SUM(CASE WHEN event = 'pageview' THEN 1 ELSE 0 END) <= 1
+            )
+       ) GROUP BY site_id`,
     ).bind(...binds).all<{ site_id: string; n: number }>();
     for (const r of res.results) out.set(r.site_id, r.n);
   }
